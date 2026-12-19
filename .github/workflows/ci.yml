@@ -1,0 +1,59 @@
+# Builds, tests and packages this SDK on every pull request and push to main, and weekly so a new release of a dependency or a
+# toolchain cannot break it unseen. It runs on the oldest and the newest language version the package supports. The package is
+# generated: this file comes from the TradersPost repository, so change it there, not here.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Rust ${{ matrix.toolchain }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ['stable', 'beta']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: ${{ matrix.toolchain }}
+      - run: cargo build
+      - run: cargo test
+      - name: The crate packages and builds from its package
+        run: cargo package
+      - name: Start the contract mock of the TradersPost API
+        run: |
+          nohup node contract/server.js 8089 > mock.log 2>&1 &
+          for i in $(seq 1 50); do
+            curl -sf http://127.0.0.1:8089/__requests > /dev/null && exit 0
+            sleep 0.2
+          done
+          cat mock.log
+          echo "the contract mock did not start" >&2
+          exit 1
+      - name: Contract tests against the mock API
+        working-directory: contract-tests
+        env:
+          CONTRACT_BASE_URL: http://127.0.0.1:8089
+        run: |
+          # The contract tests skip without this, so a missing value must fail here, not pass silently.
+          test -n "$CONTRACT_BASE_URL"
+          set -o pipefail
+          cargo test -- --nocapture 2>&1 | tee test.log
+          # A test that found no CONTRACT_BASE_URL passes without running; make that a failure.
+          ! grep -q SKIPPED test.log
