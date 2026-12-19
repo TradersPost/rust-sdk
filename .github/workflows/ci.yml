@@ -36,6 +36,10 @@ jobs:
       - run: cargo test
       - name: The crate packages and builds from its package
         run: cargo package
+      - name: The README quick start is the example, and the example compiles
+        run: |
+          node contract/check-readme.js README.md examples/quickstart/src/main.rs rust
+          cargo build --manifest-path examples/quickstart/Cargo.toml
       - name: Start the contract mock of the TradersPost API
         run: |
           nohup node contract/server.js 8089 > mock.log 2>&1 &

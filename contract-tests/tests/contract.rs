@@ -102,3 +102,32 @@ async fn strategies_enable_sends_the_idempotency_key_and_parses_the_result() {
     assert_eq!(seen[0]["headers"]["idempotency-key"], "key-123");
     assert_eq!(seen[0]["headers"]["authorization"], format!("Bearer {TOKEN}"));
 }
+
+#[tokio::test]
+async fn strategies_enable_dry_run_answers_the_previewed_outcome() {
+    let _guard = LOCK.lock().await;
+    let Some(base_url) = base_url() else { return };
+    let base_url = base_url.as_str();
+    get_json(base_url, "/__reset").await;
+
+    let outcome = strategies_api::strategies_enable(&config(base_url, TOKEN), "strat-1", None, Some(true))
+        .await
+        .unwrap();
+
+    match outcome {
+        StrategiesEnableOutcome::StrategiesEnablePreviewed(previewed) => {
+            assert!(previewed.dry_run);
+            assert_eq!(previewed.result, None);
+            assert_eq!(previewed.preview.would_change.len(), 1);
+            assert_eq!(previewed.preview.would_change[0].id, "b80bb774-0288-4fda-81f2-01890375a60c");
+            assert_eq!(previewed.preview.would_change[0].name, "Momentum");
+        }
+        other => panic!("expected the previewed outcome, got {other:?}"),
+    }
+
+    let seen = get_json(base_url, "/__requests").await;
+    assert_eq!(seen.as_array().unwrap().len(), 1);
+    assert_eq!(seen[0]["method"], "POST");
+    assert_eq!(seen[0]["path"], "/v1/strategies/strat-1/enable");
+    assert_eq!(seen[0]["query"]["dry_run"], "true");
+}
