@@ -7,7 +7,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-traderspost-generated = { path = "../.." }
+traderspost = { path = "../.." }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [workspace]

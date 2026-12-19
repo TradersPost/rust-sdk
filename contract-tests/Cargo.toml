@@ -7,7 +7,7 @@ edition = "2021"
 publish = false
 
 [dev-dependencies]
-traderspost-generated = { path = ".." }
+traderspost = { path = ".." }
 reqwest = { version = "^0.13", default-features = false, features = ["json"] }
 serde_json = "^1.0"
 tokio = { version = "1", features = ["macros", "rt", "sync"] }

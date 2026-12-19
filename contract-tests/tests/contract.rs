@@ -1,13 +1,13 @@
-//! Runs the generated client against the mock TradersPost API (contract/server.js). Set CONTRACT_BASE_URL to its address;
+//! Runs the client against the mock TradersPost API (contract/server.js). Set CONTRACT_BASE_URL to its address;
 //! without it the tests print a notice and pass without running, so a plain local test run stays green. CI sets it and fails if
 //! it is missing.
 
 use serde_json::Value;
-use traderspost_generated::apis::account_api::{self, AccountGetError};
-use traderspost_generated::apis::configuration::Configuration;
-use traderspost_generated::apis::strategies_api;
-use traderspost_generated::apis::Error;
-use traderspost_generated::models::StrategiesEnableOutcome;
+use traderspost::apis::account_api::{self, AccountGetError};
+use traderspost::apis::configuration::Configuration;
+use traderspost::apis::strategies_api;
+use traderspost::apis::Error;
+use traderspost::models::StrategiesEnableOutcome;
 
 const TOKEN: &str = "contract-test-token";
 
@@ -52,6 +52,8 @@ async fn account_get_with_the_right_token_parses_the_account() {
     let seen = get_json(base_url, "/__requests").await;
     assert_eq!(seen.as_array().unwrap().len(), 1);
     assert_eq!(seen[0]["headers"]["authorization"], format!("Bearer {TOKEN}"));
+    let user_agent = seen[0]["headers"]["user-agent"].as_str().unwrap_or_default();
+    assert!(user_agent.starts_with("traderspost-rust/"), "unexpected user agent: {user_agent}");
 }
 
 #[tokio::test]

@@ -1,4 +1,4 @@
-use traderspost_generated::apis::{configuration::Configuration, strategies_api};
+use traderspost::apis::{configuration::Configuration, strategies_api};
 
 #[tokio::main]
 async fn main() {

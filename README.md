@@ -5,7 +5,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 
 | | |
 |---|---|
-| Package | the crate name is not chosen yet (the generated crate is `traderspost-generated`) |
+| Package | crate `traderspost` (`use traderspost::apis::...`) |
 | Requires | a current stable Rust toolchain |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
 | Status | **Preview.** Not published to crates.io yet. |
@@ -16,7 +16,7 @@ Until the crate is published, add the repository as a git dependency in `Cargo.t
 
 ```toml
 [dependencies]
-traderspost-generated = { git = "https://github.com/TradersPost/rust-sdk" }
+traderspost = { git = "https://github.com/TradersPost/traderspost-rust" }
 ```
 
 ## Authentication
@@ -32,7 +32,7 @@ cover reading, configuration and paper trading. Keep tokens out of source contro
 ## Quick start
 
 ```rust
-use traderspost_generated::apis::{configuration::Configuration, strategies_api};
+use traderspost::apis::{configuration::Configuration, strategies_api};
 
 #[tokio::main]
 async fn main() {
