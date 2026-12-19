@@ -11,9 +11,9 @@
 use crate::models;
 use serde::{Deserialize, Serialize};
 
-/// Quotes : The broker's own current quotes of many symbols, read live in one call. A symbol the broker has no quote for is listed in `missing` and the quotes it did return still come back, in the order asked. A symbol asked twice is quoted once.
+/// QuoteList : The broker's own current quotes of many symbols, read live in one call. A symbol the broker has no quote for is listed in `missing` and the quotes it did return still come back, in the order asked. A symbol asked twice is quoted once.
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Quotes {
+pub struct QuoteList {
     /// The quotes the broker returned, in the order the symbols were asked.
     #[serde(rename = "data")]
     pub data: Vec<models::Quote>,
@@ -22,10 +22,10 @@ pub struct Quotes {
     pub missing: Vec<String>,
 }
 
-impl Quotes {
+impl QuoteList {
     /// The broker's own current quotes of many symbols, read live in one call. A symbol the broker has no quote for is listed in `missing` and the quotes it did return still come back, in the order asked. A symbol asked twice is quoted once.
-    pub fn new(data: Vec<models::Quote>, missing: Vec<String>) -> Quotes {
-        Quotes {
+    pub fn new(data: Vec<models::Quote>, missing: Vec<String>) -> QuoteList {
+        QuoteList {
             data,
             missing,
         }

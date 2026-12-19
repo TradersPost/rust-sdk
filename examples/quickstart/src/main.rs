@@ -1,10 +1,9 @@
-use traderspost::apis::{configuration::Configuration, strategies_api};
+use traderspost::Client;
 
 #[tokio::main]
 async fn main() {
-    let mut configuration = Configuration::new();
-    configuration.bearer_access_token = std::env::var("TRADERSPOST_TOKEN").ok();
+    let client = Client::new(std::env::var("TRADERSPOST_TOKEN").unwrap_or_default());
 
-    let strategies = strategies_api::strategies_list(&configuration, Some(true), None, None, None, None, None, None, None, None, None, None, None).await;
+    let strategies = client.strategies().list(Some(true), None, None, None, None, None, None, None, None, None, None, None).await;
     println!("{strategies:?}");
 }

@@ -30,7 +30,7 @@ pub enum AccountGetError {
 
 
 /// The account the credential was granted for.  Needs the `read:account` scope.
-pub async fn account_get(configuration: &configuration::Configuration, ) -> Result<models::Account, Error<AccountGetError>> {
+pub async fn account_get(configuration: &configuration::Configuration, ) -> Result<models::AccountDetails, Error<AccountGetError>> {
 
     let uri_str = format!("{}/v1/account", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -60,8 +60,8 @@ pub async fn account_get(configuration: &configuration::Configuration, ) -> Resu
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::Account`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::Account`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AccountDetails`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AccountDetails`")))),
         }
     } else {
         let content = resp.text().await?;

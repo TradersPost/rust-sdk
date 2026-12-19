@@ -3,11 +3,10 @@
 //! it is missing.
 
 use serde_json::Value;
-use traderspost::apis::account_api::{self, AccountGetError};
-use traderspost::apis::configuration::Configuration;
-use traderspost::apis::strategies_api;
+use traderspost::apis::account::AccountGetError;
 use traderspost::apis::Error;
 use traderspost::models::StrategiesEnableOutcome;
+use traderspost::Client;
 
 const TOKEN: &str = "contract-test-token";
 
@@ -21,11 +20,8 @@ fn base_url() -> Option<String> {
     }
 }
 
-fn config(base_url: &str, token: &str) -> Configuration {
-    let mut configuration = Configuration::new();
-    configuration.base_path = base_url.to_string();
-    configuration.bearer_access_token = Some(token.to_string());
-    configuration
+fn client(base_url: &str, token: &str) -> Client {
+    Client::new(token).base_url(base_url)
 }
 
 async fn get_json(base_url: &str, path: &str) -> Value {
@@ -42,7 +38,7 @@ async fn account_get_with_the_right_token_parses_the_account() {
     let base_url = base_url.as_str();
     get_json(base_url, "/__reset").await;
 
-    let account = account_api::account_get(&config(base_url, TOKEN)).await.unwrap();
+    let account = client(base_url, TOKEN).account().get().await.unwrap();
 
     assert_eq!(account.id, "9a4c2e17-3d58-4b60-a1f9-7c0e5d8b3a26");
     assert_eq!(account.name, "Wage Capital");
@@ -63,7 +59,7 @@ async fn account_get_with_a_wrong_token_raises_the_typed_api_error() {
     let base_url = base_url.as_str();
     get_json(base_url, "/__reset").await;
 
-    let error = account_api::account_get(&config(base_url, "wrong-token")).await.unwrap_err();
+    let error = client(base_url, "wrong-token").account().get().await.unwrap_err();
 
     match error {
         Error::ResponseError(response) => {
@@ -84,7 +80,7 @@ async fn strategies_enable_sends_the_idempotency_key_and_parses_the_result() {
     let base_url = base_url.as_str();
     get_json(base_url, "/__reset").await;
 
-    let outcome = strategies_api::strategies_enable(&config(base_url, TOKEN), "strat-1", Some("key-123"), None)
+    let outcome = client(base_url, TOKEN).strategies().enable("strat-1", Some("key-123"), None)
         .await
         .unwrap();
 
@@ -112,7 +108,7 @@ async fn strategies_enable_dry_run_answers_the_previewed_outcome() {
     let base_url = base_url.as_str();
     get_json(base_url, "/__reset").await;
 
-    let outcome = strategies_api::strategies_enable(&config(base_url, TOKEN), "strat-1", None, Some(true))
+    let outcome = client(base_url, TOKEN).strategies().enable("strat-1", None, Some(true))
         .await
         .unwrap();
 

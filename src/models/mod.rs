@@ -1,5 +1,5 @@
-pub mod account;
-pub use self::account::Account;
+pub mod account_details;
+pub use self::account_details::AccountDetails;
 pub mod allowed_sender;
 pub use self::allowed_sender::AllowedSender;
 pub mod amount_or_percent;
@@ -456,8 +456,8 @@ pub mod quantity_calculation_method;
 pub use self::quantity_calculation_method::QuantityCalculationMethod;
 pub mod quote;
 pub use self::quote::Quote;
-pub mod quotes;
-pub use self::quotes::Quotes;
+pub mod quote_list;
+pub use self::quote_list::QuoteList;
 pub mod reset_connection_account_input;
 pub use self::reset_connection_account_input::ResetConnectionAccountInput;
 pub mod reset_connection_account_input_reset_amount;

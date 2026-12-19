@@ -5,7 +5,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 
 | | |
 |---|---|
-| Package | crate `traderspost` (`use traderspost::apis::...`) |
+| Package | crate `traderspost` (`use traderspost::Client;`) |
 | Requires | a current stable Rust toolchain |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
 | Status | **Preview.** Not published to crates.io yet. |
@@ -32,21 +32,28 @@ cover reading, configuration and paper trading. Keep tokens out of source contro
 ## Quick start
 
 ```rust
-use traderspost::apis::{configuration::Configuration, strategies_api};
+use traderspost::Client;
 
 #[tokio::main]
 async fn main() {
-    let mut configuration = Configuration::new();
-    configuration.bearer_access_token = std::env::var("TRADERSPOST_TOKEN").ok();
+    let client = Client::new(std::env::var("TRADERSPOST_TOKEN").unwrap_or_default());
 
-    let strategies = strategies_api::strategies_list(&configuration, Some(true), None, None, None, None, None, None, None, None, None, None, None).await;
+    let strategies = client.strategies().list(Some(true), None, None, None, None, None, None, None, None, None, None, None).await;
     println!("{strategies:?}");
 }
 ```
 
-## Generated client
+## The client
 
-This SDK is the code OpenAPI Generator writes from the API description, as it is: one class or module per tag of the API (`strategies`, `orders`, `connection-accounts`) with one method per operation. It does not retry, paginate or add an `Idempotency-Key` for you: send the header on a write you may repeat (see the API's idempotency rules) and pass `next_cursor` back as `cursor` to read the next page.
+`Client::new(token)` is the entry point (`.base_url(url)` points it at another host). It has one method per group of the API (`account()`, `strategies()`, `orders()`, `connection_accounts()`, ...) and each has one method per operation, named for what it does. A method takes the parameters of the operation, the optional ones as `Option`, and returns a future:
+
+```rust
+let account = client.account().get().await?;
+let enabled = client.strategies().enable("strategy-id", None, Some(true)).await?;
+let orders = client.orders().list("account-id", None, None, None, None, Some(50), None).await?;
+```
+
+Requests and responses are the types of `traderspost::models`, and a failed call is a `traderspost::apis::Error`: `Error::ResponseError` holds the status and, in `entity`, the `application/problem+json` body. The SDK does not retry, paginate or add an `Idempotency-Key` for you: send the header on a write you may repeat (see the API's idempotency rules) and pass `next_cursor` back as `cursor` to read the next page.
 
 ## Safe trading
 

@@ -116,19 +116,19 @@ impl From<&str> for ContentType {
     }
 }
 
-pub mod account_api;
-pub mod brokers_api;
-pub mod connection_accounts_api;
-pub mod connections_api;
-pub mod options_api;
-pub mod orders_api;
-pub mod positions_api;
-pub mod quotes_api;
-pub mod signals_api;
-pub mod strategies_api;
-pub mod streaming_api;
-pub mod subscriptions_api;
-pub mod tickers_api;
-pub mod trades_api;
+pub mod account;
+pub mod brokers;
+pub mod connection_accounts;
+pub mod connections;
+pub mod options;
+pub mod orders;
+pub mod positions;
+pub mod quotes;
+pub mod signals;
+pub mod strategies;
+pub mod streaming;
+pub mod subscriptions;
+pub mod tickers;
+pub mod trades;
 
 pub mod configuration;

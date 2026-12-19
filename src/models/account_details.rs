@@ -11,9 +11,9 @@
 use crate::models;
 use serde::{Deserialize, Serialize};
 
-/// Account : The account a credential was granted for.
+/// AccountDetails : The account a credential was granted for.
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Account {
+pub struct AccountDetails {
     /// The id of the account.
     #[serde(rename = "id")]
     pub id: String,
@@ -31,10 +31,10 @@ pub struct Account {
     pub is_active: bool,
 }
 
-impl Account {
+impl AccountDetails {
     /// The account a credential was granted for.
-    pub fn new(id: String, name: String, status: Status, timezone: String, is_active: bool) -> Account {
-        Account {
+    pub fn new(id: String, name: String, status: Status, timezone: String, is_active: bool) -> AccountDetails {
+        AccountDetails {
             id,
             name,
             status,
