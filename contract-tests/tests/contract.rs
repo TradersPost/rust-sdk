@@ -3,7 +3,7 @@
 //! it is missing.
 
 use serde_json::Value;
-use traderspost::apis::account::AccountGetError;
+use traderspost::apis::account::GetAccountError;
 use traderspost::apis::Error;
 use traderspost::models::StrategiesEnableOutcome;
 use traderspost::Client;
@@ -65,7 +65,7 @@ async fn account_get_with_a_wrong_token_raises_the_typed_api_error() {
         Error::ResponseError(response) => {
             assert_eq!(response.status.as_u16(), 401);
             match response.entity {
-                Some(AccountGetError::Status401(problem)) => assert_eq!(problem.code, "invalid_token"),
+                Some(GetAccountError::Status401(problem)) => assert_eq!(problem.code, "invalid_token"),
                 other => panic!("expected the typed 401 problem, got {other:?}"),
             }
         }
