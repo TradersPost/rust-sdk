@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`connection_accounts_positions_close`]
+/// struct for typed errors of method [`close_all_connection_account_positions`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsPositionsCloseError {
+pub enum CloseAllConnectionAccountPositionsError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -34,10 +34,10 @@ pub enum ConnectionAccountsPositionsCloseError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_positions_close_all`]
+/// struct for typed errors of method [`close_connection_account_position`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsPositionsCloseAllError {
+pub enum CloseConnectionAccountPositionError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -53,10 +53,10 @@ pub enum ConnectionAccountsPositionsCloseAllError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_positions_get`]
+/// struct for typed errors of method [`get_connection_account_position`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsPositionsGetError {
+pub enum GetConnectionAccountPositionError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -71,10 +71,10 @@ pub enum ConnectionAccountsPositionsGetError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_positions_list`]
+/// struct for typed errors of method [`list_connection_account_positions`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsPositionsListError {
+pub enum ListConnectionAccountPositionsError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -90,69 +90,9 @@ pub enum ConnectionAccountsPositionsListError {
     UnknownValue(serde_json::Value),
 }
 
-
-/// Closes the open position of the account in one symbol by sending the exit order to the broker, and answers with the position and the order as the `result`. An exit order the broker accepted is always a 200, never an error. The exit order is not read back, so its `status` is `submitted` and its fills are empty until you read the order: do not close again. It needs the write scope of the side the account trades in (`write:trading:paper` or `write:trading:live`). The Idempotency-Key is optional: send one when you may retry. **It is never retried.** Whatever the failure was after the request started, the key stays used, and the same key is then refused with 409: read the orders and positions first, and only if the position is still open send it again with a new key. A refusal before anything was sent (an account, mode or position that is not there, a broker that could not be read) says so and still keeps the key. A close of a position that another request is closing at the same moment (with another key or none) sends nothing and answers 409 `position_close_in_progress`; the other close may still place its exit order, so read the orders and positions first. A close that already finished does not stop a second one: a position whose exit order is still open (sent outside the market hours) is still open, and closing it again sends another exit order. With `dry_run=true` it finds the position a close would act on and sends nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit. The symbol is written in any form a signal ticker takes (`BTCUSD`, `BTC-USD` and `BTC%2FUSD` are the same crypto pair); a path that is no symbol is a 422 `invalid_symbol`. Send `asset_class` when the symbol alone is ambiguous (ES is a stock and a futures root): the position is then read in that class only.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn connection_accounts_positions_close(configuration: &configuration::Configuration, id: &str, symbol: &str, mode: Option<models::TradingMode>, asset_class: Option<models::AssetClass>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsPositionsCloseOutcome, Error<ConnectionAccountsPositionsCloseError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_symbol = symbol;
-    let p_query_mode = mode;
-    let p_query_asset_class = asset_class;
-    let p_header_idempotency_key = idempotency_key;
-    let p_query_dry_run = dry_run;
-
-    let uri_str = format!("{}/v1/connection-accounts/{id}/positions/{symbol}", configuration.base_path, id=crate::apis::urlencode(p_path_id), symbol=crate::apis::urlencode(p_path_symbol));
-    let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
-
-    if let Some(ref param_value) = p_query_mode {
-        req_builder = req_builder.query(&[("mode", &param_value.to_string())]);
-    }
-    if let Some(ref param_value) = p_query_asset_class {
-        req_builder = req_builder.query(&[("asset_class", &param_value.to_string())]);
-    }
-    if let Some(ref param_value) = p_query_dry_run {
-        req_builder = req_builder.query(&[("dry_run", &param_value.to_string())]);
-    }
-    if let Some(ref user_agent) = configuration.user_agent {
-        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
-    }
-    if let Some(param_value) = p_header_idempotency_key {
-        req_builder = req_builder.header("Idempotency-Key", param_value.to_string());
-    }
-    if let Some(ref token) = configuration.oauth_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-    if let Some(ref token) = configuration.bearer_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-
-    let req = req_builder.build()?;
-    let resp = configuration.client.execute(req).await?;
-
-    let status = resp.status();
-    let content_type = resp
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("application/octet-stream");
-    let content_type = super::ContentType::from(content_type);
-
-    if !status.is_client_error() && !status.is_server_error() {
-        let content = resp.text().await?;
-        match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ConnectionAccountsPositionsCloseOutcome`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ConnectionAccountsPositionsCloseOutcome`")))),
-        }
-    } else {
-        let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsPositionsCloseError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(ResponseContent { status, content, entity }))
-    }
-}
 
 /// Closes every open position of the account, or only the positions in the `symbols` and `asset_classes` you name (both given: a position must match both; a list that is sent but empty is a 422, never read as every position; a filter that matches no open position closes nothing and answers `applied`), by sending a market exit order to the broker for each, as the close-all of the positions page does. A broker with one call that closes everything gets that one call when no filter is sent, whatever the number of positions. Any other broker is sent one request per position, all started together before any answer is read, and more than 5 matching positions is a 422 `too_many_positions` with nothing sent: send `symbols` to close fewer at a time (a dry run is refused the same way). A close-everything call at a broker with the one call is a 409 `position_close_in_progress`, with nothing sent, when another request is closing one of the positions at the moment. It answers with the exit orders sent in `closed` and the positions that got none in `failed`; a position the broker refuses, or a request that fails, does not stop the rest. It needs the write scope of the side the account trades in (`write:trading:paper` or `write:trading:live`). The Idempotency-Key is optional: send one when you may retry. **It is never retried.** Whatever the failure was after the requests started, the key stays used, and the same key is then refused with 409: read the orders and positions first. A position in `failed` with `may_have_been_sent` false got no exit order and is still open; with `may_have_been_sent` true the request failed and its exit order may still have been placed, so read the orders before closing it again with `DELETE /v1/connection-accounts/{id}/positions/{symbol}`. A position that another request is closing at the same moment gets no exit order from this one and is listed in `failed` with `may_have_been_sent` true, as the other close may place one. If an error stops the close half way the answer is still 200 with `stopped` true: `closed` holds the exit orders sent, `unknown_symbols` the symbols whose exit order may have been placed and `not_attempted_symbols` those never tried; the key stays used. An exit order the broker accepted is not a fill: read the orders and positions to confirm. With `dry_run=true` it lists the positions a close would act on and sends nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn connection_accounts_positions_close_all(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, symbols: Option<&str>, asset_classes: Option<&str>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsPositionsCloseAllOutcome, Error<ConnectionAccountsPositionsCloseAllError>> {
+pub async fn close_all_connection_account_positions(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, symbols: Option<&str>, asset_classes: Option<&str>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsPositionsCloseAllOutcome, Error<CloseAllConnectionAccountPositionsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_mode = mode;
@@ -209,13 +149,73 @@ pub async fn connection_accounts_positions_close_all(configuration: &configurati
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsPositionsCloseAllError> = serde_json::from_str(&content).ok();
+        let entity: Option<CloseAllConnectionAccountPositionsError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// Closes the open position of the account in one symbol by sending the exit order to the broker, and answers with the position and the order as the `result`. An exit order the broker accepted is always a 200, never an error. The exit order is not read back, so its `status` is `submitted` and its fills are empty until you read the order: do not close again. It needs the write scope of the side the account trades in (`write:trading:paper` or `write:trading:live`). The Idempotency-Key is optional: send one when you may retry. **It is never retried.** Whatever the failure was after the request started, the key stays used, and the same key is then refused with 409: read the orders and positions first, and only if the position is still open send it again with a new key. A refusal before anything was sent (an account, mode or position that is not there, a broker that could not be read) says so and still keeps the key. A close of a position that another request is closing at the same moment (with another key or none) sends nothing and answers 409 `position_close_in_progress`; the other close may still place its exit order, so read the orders and positions first. A close that already finished does not stop a second one: a position whose exit order is still open (sent outside the market hours) is still open, and closing it again sends another exit order. With `dry_run=true` it finds the position a close would act on and sends nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit. The symbol is written in any form a signal ticker takes (`BTCUSD`, `BTC-USD` and `BTC%2FUSD` are the same crypto pair); a path that is no symbol is a 422 `invalid_symbol`. Send `asset_class` when the symbol alone is ambiguous (ES is a stock and a futures root): the position is then read in that class only.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
+pub async fn close_connection_account_position(configuration: &configuration::Configuration, id: &str, symbol: &str, mode: Option<models::TradingMode>, asset_class: Option<models::AssetClass>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsPositionsCloseOutcome, Error<CloseConnectionAccountPositionError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_symbol = symbol;
+    let p_query_mode = mode;
+    let p_query_asset_class = asset_class;
+    let p_header_idempotency_key = idempotency_key;
+    let p_query_dry_run = dry_run;
+
+    let uri_str = format!("{}/v1/connection-accounts/{id}/positions/{symbol}", configuration.base_path, id=crate::apis::urlencode(p_path_id), symbol=crate::apis::urlencode(p_path_symbol));
+    let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
+
+    if let Some(ref param_value) = p_query_mode {
+        req_builder = req_builder.query(&[("mode", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_asset_class {
+        req_builder = req_builder.query(&[("asset_class", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_dry_run {
+        req_builder = req_builder.query(&[("dry_run", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(param_value) = p_header_idempotency_key {
+        req_builder = req_builder.header("Idempotency-Key", param_value.to_string());
+    }
+    if let Some(ref token) = configuration.oauth_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ConnectionAccountsPositionsCloseOutcome`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ConnectionAccountsPositionsCloseOutcome`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<CloseConnectionAccountPositionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The open position of the account in one symbol, read from the broker now (so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). The symbol is the one of the position as `GET /v1/connection-accounts/{id}/positions` shows it, written in any form a signal ticker takes (`BTCUSD`, `BTC-USD` and `BTC%2FUSD` are the same crypto pair, an option with its space URL encoded); the answer always has the canonical symbol. A path that is no symbol is a 422 `invalid_symbol`. Send `asset_class` when the symbol alone is ambiguous (ES is a stock and a futures root): the position is then read in that class only, and a position of another class is a 404 `position_not_found`. An account with no open position in the symbol is a 404 `position_not_found`.  Needs the `read:trading` scope.
-pub async fn connection_accounts_positions_get(configuration: &configuration::Configuration, id: &str, symbol: &str, mode: Option<models::TradingMode>, asset_class: Option<models::AssetClass>) -> Result<models::Position, Error<ConnectionAccountsPositionsGetError>> {
+pub async fn get_connection_account_position(configuration: &configuration::Configuration, id: &str, symbol: &str, mode: Option<models::TradingMode>, asset_class: Option<models::AssetClass>) -> Result<models::Position, Error<GetConnectionAccountPositionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_path_symbol = symbol;
@@ -261,13 +261,13 @@ pub async fn connection_accounts_positions_get(configuration: &configuration::Co
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsPositionsGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetConnectionAccountPositionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The open positions the broker reports for the account, read from the broker now (never cached, so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). The broker answers with one list, which is cut into pages: a page read later is cut from a fresh list, so positions that changed in between can move between pages. Quantities and amounts are decimal strings.  Needs the `read:trading` scope.
-pub async fn connection_accounts_positions_list(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, symbols: Option<&str>, asset_classes: Option<&str>, quote_currency: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::PositionList, Error<ConnectionAccountsPositionsListError>> {
+pub async fn list_connection_account_positions(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, symbols: Option<&str>, asset_classes: Option<&str>, quote_currency: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::PositionList, Error<ListConnectionAccountPositionsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_mode = mode;
@@ -328,7 +328,7 @@ pub async fn connection_accounts_positions_list(configuration: &configuration::C
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsPositionsListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListConnectionAccountPositionsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

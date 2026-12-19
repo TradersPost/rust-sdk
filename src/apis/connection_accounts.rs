@@ -15,10 +15,137 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`connection_accounts_broker_account_get`]
+/// struct for typed errors of method [`delete_connection_account`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsBrokerAccountGetError {
+pub enum DeleteConnectionAccountError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`delete_connection_accounts`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DeleteConnectionAccountsError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`disable_connection_account`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DisableConnectionAccountError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`disable_connection_accounts`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DisableConnectionAccountsError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`enable_connection_account`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum EnableConnectionAccountError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`enable_connection_accounts`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum EnableConnectionAccountsError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_connection_account`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetConnectionAccountError {
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_connection_account_broker_account`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetConnectionAccountBrokerAccountError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -33,16 +160,15 @@ pub enum ConnectionAccountsBrokerAccountGetError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_delete`]
+/// struct for typed errors of method [`list_connection_accounts`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsDeleteError {
+pub enum ListConnectionAccountsError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
     Status404(models::Problem),
-    Status409(models::Problem),
     Status422(models::Problem),
     Status429(models::Problem),
     Status500(models::Problem),
@@ -50,29 +176,10 @@ pub enum ConnectionAccountsDeleteError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_delete_many`]
+/// struct for typed errors of method [`lock_connection_account`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsDeleteManyError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_disable`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsDisableError {
+pub enum LockConnectionAccountError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -88,10 +195,10 @@ pub enum ConnectionAccountsDisableError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_disable_many`]
+/// struct for typed errors of method [`lock_connection_accounts`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsDisableManyError {
+pub enum LockConnectionAccountsError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -107,10 +214,10 @@ pub enum ConnectionAccountsDisableManyError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_enable`]
+/// struct for typed errors of method [`reset_connection_account`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsEnableError {
+pub enum ResetConnectionAccountError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -126,29 +233,10 @@ pub enum ConnectionAccountsEnableError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_enable_many`]
+/// struct for typed errors of method [`verify_connection_account`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsEnableManyError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_get`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsGetError {
+pub enum VerifyConnectionAccountError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -160,144 +248,9 @@ pub enum ConnectionAccountsGetError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_list`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsListError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_lock`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsLockError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_lock_many`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsLockManyError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_reset`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsResetError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_verify`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsVerifyError {
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-
-/// The broker's own live view of the account of a connection account: its type, cash, equity, buying power and the balance per currency, read from the broker now (never cached, so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). Every amount is a decimal string in US dollars. A figure the broker does not report is null, never a zero that reads as an empty account: `cash` for a broker that does not report cash, `buying_power` for one that does not report buying power. A broker that reports neither is a 422.  Needs the `read:trading` scope.
-pub async fn connection_accounts_broker_account_get(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>) -> Result<models::BrokerAccount, Error<ConnectionAccountsBrokerAccountGetError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_mode = mode;
-
-    let uri_str = format!("{}/v1/connection-accounts/{id}/broker-account", configuration.base_path, id=crate::apis::urlencode(p_path_id));
-    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
-
-    if let Some(ref param_value) = p_query_mode {
-        req_builder = req_builder.query(&[("mode", &param_value.to_string())]);
-    }
-    if let Some(ref user_agent) = configuration.user_agent {
-        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
-    }
-    if let Some(ref token) = configuration.oauth_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-    if let Some(ref token) = configuration.bearer_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-
-    let req = req_builder.build()?;
-    let resp = configuration.client.execute(req).await?;
-
-    let status = resp.status();
-    let content_type = resp
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("application/octet-stream");
-    let content_type = super::ContentType::from(content_type);
-
-    if !status.is_client_error() && !status.is_server_error() {
-        let content = resp.text().await?;
-        match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BrokerAccount`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BrokerAccount`")))),
-        }
-    } else {
-        let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsBrokerAccountGetError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(ResponseContent { status, content, entity }))
-    }
-}
 
 /// Deletes the connection account, and with it the connection record behind it. Send `mode` (paper or live) as a query parameter only for an id of a legacy connection that has both. An account with an entry lock cannot be deleted. This cannot be undone. Deleting one mode of an account whose connection record still holds both modes (a legacy record) deletes the whole record, so the account of the other mode goes too, so it needs the trading write scope of every mode the record holds. It needs `write:config` and the trading write scope (`write:trading:paper`, `write:trading:live`) of each side it would stop, as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn connection_accounts_delete(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsDeleteOutcome, Error<ConnectionAccountsDeleteError>> {
+pub async fn delete_connection_account(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsDeleteOutcome, Error<DeleteConnectionAccountError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_mode = mode;
@@ -346,13 +299,13 @@ pub async fn connection_accounts_delete(configuration: &configuration::Configura
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsDeleteError> = serde_json::from_str(&content).ok();
+        let entity: Option<DeleteConnectionAccountError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Deletes up to 100 connection accounts, named by `accounts`, each `{ id, mode? }`: `mode` (paper or live) is needed only for an id of a legacy connection that holds both (422 `mode_required`, listing every account that lacks it), and a mode the connection cannot trade in is 422 `invalid_mode`. The accounts that are not on the account are listed in `not_found`; if any has an entry lock, none is deleted; when none is on the account the call is a 404. The answer lists the ids deleted in `succeeded` and the ids that are not on the account in `not_found`. Deleting one mode of an account whose connection record still holds both modes (a legacy record) deletes the whole record, so the account of the other mode goes too, so it needs the trading write scope of every mode the record holds. It needs `write:config` and the trading write scope (`write:trading:paper`, `write:trading:live`) of each side it would stop, as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn connection_accounts_delete_many(configuration: &configuration::Configuration, connection_accounts_input: models::ConnectionAccountsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsDeleteManyOutcome, Error<ConnectionAccountsDeleteManyError>> {
+pub async fn delete_connection_accounts(configuration: &configuration::Configuration, connection_accounts_input: models::ConnectionAccountsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsDeleteManyOutcome, Error<DeleteConnectionAccountsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_connection_accounts_input = connection_accounts_input;
     let p_header_idempotency_key = idempotency_key;
@@ -398,13 +351,13 @@ pub async fn connection_accounts_delete_many(configuration: &configuration::Conf
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsDeleteManyError> = serde_json::from_str(&content).ok();
+        let entity: Option<DeleteConnectionAccountsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Turns the account off for its mode. Send `mode` (paper or live) only for an id of a legacy connection that has both. Needs `write:config` and the trading write scope of its mode (`write:trading:paper` or `write:trading:live`), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn connection_accounts_disable(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, connection_account_mode_body_input: Option<models::ConnectionAccountModeBodyInput>) -> Result<models::ConnectionAccountsDisableOutcome, Error<ConnectionAccountsDisableError>> {
+pub async fn disable_connection_account(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, connection_account_mode_body_input: Option<models::ConnectionAccountModeBodyInput>) -> Result<models::ConnectionAccountsDisableOutcome, Error<DisableConnectionAccountError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -451,13 +404,13 @@ pub async fn connection_accounts_disable(configuration: &configuration::Configur
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsDisableError> = serde_json::from_str(&content).ok();
+        let entity: Option<DisableConnectionAccountError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Turns off up to 100 connection accounts, named by `accounts`, each `{ id, mode? }`: `mode` (paper or live) is needed only for an id of a legacy connection that holds both (422 `mode_required`, listing every account that lacks it), and a mode the connection cannot trade in is 422 `invalid_mode`. The accounts that are not on the account are listed in `not_found` and the others are changed; when none is on the account the call is a 404. Each account is named by its `id` and `mode` in the result. Needs `write:config` and the trading write scope of each mode the accounts are in (`write:trading:paper`, `write:trading:live`), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn connection_accounts_disable_many(configuration: &configuration::Configuration, connection_accounts_input: models::ConnectionAccountsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsDisableManyOutcome, Error<ConnectionAccountsDisableManyError>> {
+pub async fn disable_connection_accounts(configuration: &configuration::Configuration, connection_accounts_input: models::ConnectionAccountsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsDisableManyOutcome, Error<DisableConnectionAccountsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_connection_accounts_input = connection_accounts_input;
     let p_header_idempotency_key = idempotency_key;
@@ -503,13 +456,13 @@ pub async fn connection_accounts_disable_many(configuration: &configuration::Con
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsDisableManyError> = serde_json::from_str(&content).ok();
+        let entity: Option<DisableConnectionAccountsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Turns the account on for its mode. Send `mode` (paper or live) only for an id of a legacy connection that has both; otherwise it is the one the connection trades in. Needs the write scope of that mode, and the account's plan must allow another enabled broker account.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn connection_accounts_enable(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, connection_account_mode_body_input: Option<models::ConnectionAccountModeBodyInput>) -> Result<models::ConnectionAccountsEnableOutcome, Error<ConnectionAccountsEnableError>> {
+pub async fn enable_connection_account(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, connection_account_mode_body_input: Option<models::ConnectionAccountModeBodyInput>) -> Result<models::ConnectionAccountsEnableOutcome, Error<EnableConnectionAccountError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -556,13 +509,13 @@ pub async fn connection_accounts_enable(configuration: &configuration::Configura
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsEnableError> = serde_json::from_str(&content).ok();
+        let entity: Option<EnableConnectionAccountError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Turns on up to 100 connection accounts, named by `accounts`, each `{ id, mode? }`: `mode` (paper or live) is needed only for an id of a legacy connection that holds both (422 `mode_required`, listing every account that lacks it), and a mode the connection cannot trade in is 422 `invalid_mode`. Needs the write scope of each mode they switch on. The accounts that are not on the account are listed in `not_found` and the others are changed; when none is on the account the call is a 404. Each account is named by its `id` and `mode` in the result.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn connection_accounts_enable_many(configuration: &configuration::Configuration, connection_accounts_input: models::ConnectionAccountsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsEnableManyOutcome, Error<ConnectionAccountsEnableManyError>> {
+pub async fn enable_connection_accounts(configuration: &configuration::Configuration, connection_accounts_input: models::ConnectionAccountsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsEnableManyOutcome, Error<EnableConnectionAccountsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_connection_accounts_input = connection_accounts_input;
     let p_header_idempotency_key = idempotency_key;
@@ -608,13 +561,13 @@ pub async fn connection_accounts_enable_many(configuration: &configuration::Conf
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsEnableManyError> = serde_json::from_str(&content).ok();
+        let entity: Option<EnableConnectionAccountsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// One broker account of the account, enabled or not. Send `mode` (paper or live) only for an id of a legacy connection that has both.  Needs the `read:trading` scope.
-pub async fn connection_accounts_get(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>) -> Result<models::ConnectionAccount, Error<ConnectionAccountsGetError>> {
+pub async fn get_connection_account(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>) -> Result<models::ConnectionAccount, Error<GetConnectionAccountError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_mode = mode;
@@ -655,13 +608,60 @@ pub async fn connection_accounts_get(configuration: &configuration::Configuratio
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetConnectionAccountError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// The broker's own live view of the account of a connection account: its type, cash, equity, buying power and the balance per currency, read from the broker now (never cached, so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). Every amount is a decimal string in US dollars. A figure the broker does not report is null, never a zero that reads as an empty account: `cash` for a broker that does not report cash, `buying_power` for one that does not report buying power. A broker that reports neither is a 422.  Needs the `read:trading` scope.
+pub async fn get_connection_account_broker_account(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>) -> Result<models::BrokerAccount, Error<GetConnectionAccountBrokerAccountError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_query_mode = mode;
+
+    let uri_str = format!("{}/v1/connection-accounts/{id}/broker-account", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref param_value) = p_query_mode {
+        req_builder = req_builder.query(&[("mode", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.oauth_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BrokerAccount`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BrokerAccount`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetConnectionAccountBrokerAccountError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The broker accounts of the account you can select for trading, enabled or not. An account is addressed by its `id` and a `mode` (`connection_id` is the connection, the broker login, it belongs to): a legacy connection that trades both a paper and a live account is two accounts with the same `id` and different `mode`. Narrow them with `connection_id`, `mode`, `name` and `broker` (a slug from `GET /v1/brokers`) (the filters are applied before the page is cut, so a page holds exactly `limit` accounts until the last). No credential or token of a connection is ever part of an account.  Needs the `read:trading` scope.
-pub async fn connection_accounts_list(configuration: &configuration::Configuration, connection_id: Option<&str>, mode: Option<models::TradingMode>, name: Option<&str>, broker: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::ConnectionAccountList, Error<ConnectionAccountsListError>> {
+pub async fn list_connection_accounts(configuration: &configuration::Configuration, connection_id: Option<&str>, mode: Option<models::TradingMode>, name: Option<&str>, broker: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::ConnectionAccountList, Error<ListConnectionAccountsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_connection_id = connection_id;
     let p_query_mode = mode;
@@ -721,13 +721,13 @@ pub async fn connection_accounts_list(configuration: &configuration::Configurati
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListConnectionAccountsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Sets an entry lock on one connection account until the time the lock ends. The id is the id of the account as `GET /v1/connection-accounts` shows it: the id of a connection record locks the whole connection, the id of one account of a connection that holds several locks only that account and leaves its siblings open (the answer says so). No mode is needed. It needs the `write:config` scope and the trading write scope of every side (`write:trading:paper`, `write:trading:live`) the locked connection accounts trade in, because a lock holds back the entries of that side. A lock is never shortened or removed early: what is already locked at least as long is `unchanged`, and an id that is not on the account (or belongs to another one) is listed in `not_found` while the others are locked; only when none exists is the call a 404. The scopes are those of the ids that exist. Choose when it ends with `duration` (15, 30 or 60 minutes from now, or `session`) or with `until` (an RFC 3339 time, at most 30 days ahead), not both. With `dry_run=true` it shows what would be locked and locks nothing. To stop trading for the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`, not `DELETE /v1/connection-accounts/{id}/orders`, which also cancels the stop loss and take profit orders that protect open positions. Disabling instead stops exits too.  Needs, by what the call acts on, one of: `write:config` and `write:trading:paper`; `write:config` and `write:trading:live`; `write:config` and `write:trading:paper` and `write:trading:live`.
-pub async fn connection_accounts_lock(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, lock_connection_input: Option<models::LockConnectionInput>) -> Result<models::ConnectionAccountsLockOutcome, Error<ConnectionAccountsLockError>> {
+pub async fn lock_connection_account(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, lock_connection_input: Option<models::LockConnectionInput>) -> Result<models::ConnectionAccountsLockOutcome, Error<LockConnectionAccountError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -774,13 +774,13 @@ pub async fn connection_accounts_lock(configuration: &configuration::Configurati
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsLockError> = serde_json::from_str(&content).ok();
+        let entity: Option<LockConnectionAccountError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Sets an entry lock on up to 100 connection accounts until the time the lock ends. An id of a connection record locks the whole connection, the id of one account of a connection that holds several locks only that account. It needs the `write:config` scope and the trading write scope of every side (`write:trading:paper`, `write:trading:live`) the locked connection accounts trade in, because a lock holds back the entries of that side. A lock is never shortened or removed early: what is already locked at least as long is `unchanged`, and an id that is not on the account (or belongs to another one) is listed in `not_found` while the others are locked; only when none exists is the call a 404. The scopes are those of the ids that exist. Choose when it ends with `duration` (15, 30 or 60 minutes from now, or `session`) or with `until` (an RFC 3339 time, at most 30 days ahead), not both. With `dry_run=true` it shows what would be locked and locks nothing. To stop trading for the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`, not `DELETE /v1/connection-accounts/{id}/orders`, which also cancels the stop loss and take profit orders that protect open positions. Disabling instead stops exits too.  Needs, by what the call acts on, one of: `write:config` and `write:trading:paper`; `write:config` and `write:trading:live`; `write:config` and `write:trading:paper` and `write:trading:live`.
-pub async fn connection_accounts_lock_many(configuration: &configuration::Configuration, lock_connections_input: models::LockConnectionsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsLockManyOutcome, Error<ConnectionAccountsLockManyError>> {
+pub async fn lock_connection_accounts(configuration: &configuration::Configuration, lock_connections_input: models::LockConnectionsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsLockManyOutcome, Error<LockConnectionAccountsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_lock_connections_input = lock_connections_input;
     let p_header_idempotency_key = idempotency_key;
@@ -826,13 +826,13 @@ pub async fn connection_accounts_lock_many(configuration: &configuration::Config
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsLockManyError> = serde_json::from_str(&content).ok();
+        let entity: Option<LockConnectionAccountsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Resets the balance of a TradersPost paper account to `reset_amount`, and with `reset_positions` and `reset_orders` also deletes its open positions and its order history. **It cannot be undone.** Only a TradersPost paper account can be reset: the account of any other broker is a 422 `not_traderspost_paper`. With `dry_run=true` it shows what would be reset, with the amount the account is worth now as `suggested_reset_amount`, and changes nothing. It needs the `write:config` scope, because it changes a paper account and never reaches a broker.  Needs the `write:config` scope.
-pub async fn connection_accounts_reset(configuration: &configuration::Configuration, id: &str, reset_connection_account_input: models::ResetConnectionAccountInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsResetOutcome, Error<ConnectionAccountsResetError>> {
+pub async fn reset_connection_account(configuration: &configuration::Configuration, id: &str, reset_connection_account_input: models::ResetConnectionAccountInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsResetOutcome, Error<ResetConnectionAccountError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_body_reset_connection_account_input = reset_connection_account_input;
@@ -879,13 +879,13 @@ pub async fn connection_accounts_reset(configuration: &configuration::Configurat
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsResetError> = serde_json::from_str(&content).ok();
+        let entity: Option<ResetConnectionAccountError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Checks the account: the saved health of its connection, and, unless `probe=false`, what opening a session at the broker and reading the account finds (which counts against the broker read rate limit). A broker that cannot be reached is a finding, not an error: `probe.reachable` is false and `probe.error` says why, with secrets filtered out. `permissions.account` is what the broker said about the account (the account number is masked) and is null when the broker was not probed or could not be reached; `permissions.connection_asset_classes` is what the connection saved for the mode. `next_steps` are codes: `reconnect`, `resolve_trading_block` and `check_buying_power`.  Needs the `read:trading` scope.
-pub async fn connection_accounts_verify(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, probe: Option<bool>) -> Result<models::ConnectionVerification, Error<ConnectionAccountsVerifyError>> {
+pub async fn verify_connection_account(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, probe: Option<bool>) -> Result<models::ConnectionVerification, Error<VerifyConnectionAccountError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_mode = mode;
@@ -930,7 +930,7 @@ pub async fn connection_accounts_verify(configuration: &configuration::Configura
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsVerifyError> = serde_json::from_str(&content).ok();
+        let entity: Option<VerifyConnectionAccountError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

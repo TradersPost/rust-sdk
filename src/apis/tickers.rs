@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`tickers_get`]
+/// struct for typed errors of method [`get_ticker`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TickersGetError {
+pub enum GetTickerError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -29,10 +29,10 @@ pub enum TickersGetError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`tickers_list`]
+/// struct for typed errors of method [`list_tickers`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TickersListError {
+pub enum ListTickersError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -47,7 +47,7 @@ pub enum TickersListError {
 
 
 /// One ticker, a futures root or a dated futures contract. A futures root carries `current_contract` and `next_contract`; a contract carries its `expiration_date`.  Needs the `read:trading` scope.
-pub async fn tickers_get(configuration: &configuration::Configuration, id: &str) -> Result<models::Ticker, Error<TickersGetError>> {
+pub async fn get_ticker(configuration: &configuration::Configuration, id: &str) -> Result<models::Ticker, Error<GetTickerError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
 
@@ -84,13 +84,13 @@ pub async fn tickers_get(configuration: &configuration::Configuration, id: &str)
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TickersGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetTickerError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The symbols TradersPost knows, the ones a signal can name, by name. Narrow them with `query`, `exchange` and `asset_class`, or with `connection_account_id` to keep only what the broker of that connection account can trade (add `mode` only for a legacy connection that holds both a paper and a live account). A futures ticker is its root (ES) with its current and next contract; send `include_contracts=true` to list the dated contracts too. Option contracts are not tickers: a stock option is its underlying ticker plus an option symbol, listed per connection account by `GET /v1/connection-accounts/{id}/options/strikes`.  Needs the `read:trading` scope.
-pub async fn tickers_list(configuration: &configuration::Configuration, query: Option<&str>, exchange: Option<models::Exchange>, asset_class: Option<models::TickerAssetClass>, connection_account_id: Option<&str>, mode: Option<models::TradingMode>, include_contracts: Option<bool>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::TickerList, Error<TickersListError>> {
+pub async fn list_tickers(configuration: &configuration::Configuration, query: Option<&str>, exchange: Option<models::Exchange>, asset_class: Option<models::TickerAssetClass>, connection_account_id: Option<&str>, mode: Option<models::TradingMode>, include_contracts: Option<bool>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::TickerList, Error<ListTickersError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_query = query;
     let p_query_exchange = exchange;
@@ -158,7 +158,7 @@ pub async fn tickers_list(configuration: &configuration::Configuration, query: O
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TickersListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListTickersError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

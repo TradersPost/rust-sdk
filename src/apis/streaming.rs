@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`streaming_sessions_create`]
+/// struct for typed errors of method [`create_streaming_session`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum StreamingSessionsCreateError {
+pub enum CreateStreamingSessionError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -35,7 +35,7 @@ pub enum StreamingSessionsCreateError {
 
 
 /// Opens the real-time connections of an API client. It answers with one endpoint for each kind of data the credential's scopes allow, each with its own `url` (use it exactly as given, it can change) and `ticket`: `endpoints.market` (`stream:market`) carries quotes, for broker accounts and for market data sources, and `endpoints.trading` (`stream:trading`) carries the orders and positions of broker accounts. A credential with only one of the scopes gets only that endpoint. Open one WebSocket on each endpoint you use, with the ticket of that endpoint within 60 seconds: as `Authorization: Bearer <ticket>` on the upgrade, or, from a browser, which cannot set headers, as the subprotocol `ticket.<ticket>` next to `traderspost.v1`. A ticket is single use, is accepted only on its own endpoint and is never placed in the URL. The API credential itself is never sent to the stream. Both endpoints speak the same protocol; a channel sent to the endpoint that does not carry it is refused with `wrong_endpoint`. Leave `accounts` out to list every broker account of the account that the credential may read (accounts connected later are added), or name the ones you want listed: the selection shapes the `accounts` and `limits` of this answer only, and does not restrict what a socket can stream, which its own `accounts` subscription decides. It needs the `stream:market` scope for quotes, the `stream:trading` scope for orders and positions, or both; a credential with neither is refused. A session lasts about 15 minutes (`hello.expires_at` says exactly when): before it ends, call this again for new tickets and send each as `reauthorize` on its endpoint. A connection that never subscribed is closed after 120 seconds, one that pings with an `id` is closed after 60 seconds with nothing subscribed or about 75 of silence (`4410`): connect again when you have something to watch. The limits in the answer (`max_message_bytes` included) come from the plan: `max_connections` applies to each endpoint on its own and `max_symbols` to the market endpoint. Read them rather than building them in. The stream protocol is documented in the Streaming guide and its AsyncAPI document.  Needs, by what the call acts on, one of: `stream:market`; `stream:trading`.
-pub async fn streaming_sessions_create(configuration: &configuration::Configuration, create_streaming_session_input: Option<models::CreateStreamingSessionInput>) -> Result<models::StreamingSession, Error<StreamingSessionsCreateError>> {
+pub async fn create_streaming_session(configuration: &configuration::Configuration, create_streaming_session_input: Option<models::CreateStreamingSessionInput>) -> Result<models::StreamingSession, Error<CreateStreamingSessionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_create_streaming_session_input = create_streaming_session_input;
 
@@ -73,7 +73,7 @@ pub async fn streaming_sessions_create(configuration: &configuration::Configurat
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<StreamingSessionsCreateError> = serde_json::from_str(&content).ok();
+        let entity: Option<CreateStreamingSessionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

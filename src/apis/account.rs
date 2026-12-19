@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`account_get`]
+/// struct for typed errors of method [`get_account`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum AccountGetError {
+pub enum GetAccountError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -30,7 +30,7 @@ pub enum AccountGetError {
 
 
 /// The account the credential was granted for.  Needs the `read:account` scope.
-pub async fn account_get(configuration: &configuration::Configuration, ) -> Result<models::AccountDetails, Error<AccountGetError>> {
+pub async fn get_account(configuration: &configuration::Configuration, ) -> Result<models::AccountDetails, Error<GetAccountError>> {
 
     let uri_str = format!("{}/v1/account", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -65,7 +65,7 @@ pub async fn account_get(configuration: &configuration::Configuration, ) -> Resu
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<AccountGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetAccountError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

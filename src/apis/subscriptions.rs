@@ -15,10 +15,43 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`subscriptions_create`]
+/// struct for typed errors of method [`check_subscription_live_readiness`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SubscriptionsCreateError {
+pub enum CheckSubscriptionLiveReadinessError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`check_subscription_ticker_rollover`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum CheckSubscriptionTickerRolloverError {
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`create_subscription`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum CreateSubscriptionError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -33,10 +66,10 @@ pub enum SubscriptionsCreateError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`subscriptions_delete`]
+/// struct for typed errors of method [`delete_subscription`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SubscriptionsDeleteError {
+pub enum DeleteSubscriptionError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -50,82 +83,10 @@ pub enum SubscriptionsDeleteError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`subscriptions_delete_many`]
+/// struct for typed errors of method [`delete_subscriptions`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SubscriptionsDeleteManyError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`subscriptions_disable`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SubscriptionsDisableError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`subscriptions_disable_many`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SubscriptionsDisableManyError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`subscriptions_enable`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SubscriptionsEnableError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`subscriptions_enable_many`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SubscriptionsEnableManyError {
+pub enum DeleteSubscriptionsError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -141,29 +102,16 @@ pub enum SubscriptionsEnableManyError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`subscriptions_get`]
+/// struct for typed errors of method [`disable_subscription`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SubscriptionsGetError {
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`subscriptions_list`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SubscriptionsListError {
+pub enum DisableSubscriptionError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
     Status404(models::Problem),
+    Status409(models::Problem),
     Status422(models::Problem),
     Status429(models::Problem),
     Status500(models::Problem),
@@ -171,43 +119,10 @@ pub enum SubscriptionsListError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`subscriptions_live_readiness_check`]
+/// struct for typed errors of method [`disable_subscriptions`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SubscriptionsLiveReadinessCheckError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`subscriptions_ticker_rollover_check`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SubscriptionsTickerRolloverCheckError {
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`subscriptions_update`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SubscriptionsUpdateError {
+pub enum DisableSubscriptionsError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -223,9 +138,185 @@ pub enum SubscriptionsUpdateError {
     UnknownValue(serde_json::Value),
 }
 
+/// struct for typed errors of method [`enable_subscription`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum EnableSubscriptionError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`enable_subscriptions`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum EnableSubscriptionsError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_subscription`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetSubscriptionError {
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`list_subscriptions`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ListSubscriptionsError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`update_subscription`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum UpdateSubscriptionError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+
+/// The checklist before a subscription is promoted to live: its sizing, whether the live connection trades the asset class of the strategy, the market hours and the connection it would trade through. It changes nothing. `ready` is false when anything is in `blockers`, a disabled subscription included, and `next` lists what to do about the findings. Once nothing else blocks it, the live broker account is read too: whether it may trade the asset class, and its buying power (`live_account`); a call counts once against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account, for the connection account it checks. No order is planned. `connection_id` defaults to the connection the subscription has now. It takes no Idempotency-Key.  Needs the `read:trading` scope.
+pub async fn check_subscription_live_readiness(configuration: &configuration::Configuration, id: &str, check_live_readiness_input: Option<models::CheckLiveReadinessInput>) -> Result<models::LiveReadiness, Error<CheckSubscriptionLiveReadinessError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_body_check_live_readiness_input = check_live_readiness_input;
+
+    let uri_str = format!("{}/v1/subscriptions/{id}/live-readiness", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.oauth_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_check_live_readiness_input);
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::LiveReadiness`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::LiveReadiness`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<CheckSubscriptionLiveReadinessError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// Compares the futures contracts the subscriptions trade to the platform's front and next month, with the latest rollovers of each, so a subscription that trades an expired contract can be found before a signal misses. A ticker that is not a futures contract is never stale. Send `subscription_id` to check one subscription, left out it checks every subscription of the account.  Needs the `read:trading` scope.
+pub async fn check_subscription_ticker_rollover(configuration: &configuration::Configuration, subscription_id: Option<&str>) -> Result<models::TickerRolloverCheck, Error<CheckSubscriptionTickerRolloverError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_query_subscription_id = subscription_id;
+
+    let uri_str = format!("{}/v1/subscriptions/ticker-rollover", configuration.base_path);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref param_value) = p_query_subscription_id {
+        req_builder = req_builder.query(&[("subscription_id", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.oauth_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::TickerRolloverCheck`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::TickerRolloverCheck`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<CheckSubscriptionTickerRolloverError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
 
 /// Connects a strategy to a broker account: one of your own, or one of another account that you may subscribe to (list those with `GET /v1/strategies?owned=false`: the owner made it subscribable, and it is public, unlisted (reached by its id) or shared with you). Any other strategy is `strategy_unavailable`. Another account's strategy needs a broker that allows subscribing to other accounts' strategies, and the subscription is still yours: its settings, the broker account it trades through and whether it is on are yours to change, and it is turned off if the owner removes your access or stops sharing the strategy. A live subscription also needs the write:trading:live scope, and a paper subscription that submits its own orders the write:trading:paper scope. Send `enabled` as false to create it disabled. With `dry_run=true` nothing is saved and the answer is not the subscription: it is `would_create`, with the strategy_id, connection_account_id, mode and enabled as read, the settings as sent in `fields`, and `dropped_exit_legs`; there is no id and no trade_configuration. When the broker cannot attach the strategy's exit orders to entry orders the subscription is created without them and `dropped_exit_legs` says which. There is no check against a duplicate: a create that runs twice makes two subscriptions, and each signal then trades twice. Send an Idempotency-Key when you may retry: a retry with it gets the first answer back, a refusal (a 4xx answer) does not use the key up, and any other failure keeps it, so the same key is refused with 409: list the subscriptions first, and only if it was not created send it again with a new key.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: nothing more; `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn subscriptions_create(configuration: &configuration::Configuration, create_subscription_input: models::CreateSubscriptionInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsCreatePreviewed, Error<SubscriptionsCreateError>> {
+pub async fn create_subscription(configuration: &configuration::Configuration, create_subscription_input: models::CreateSubscriptionInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsCreatePreviewed, Error<CreateSubscriptionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_create_subscription_input = create_subscription_input;
     let p_header_idempotency_key = idempotency_key;
@@ -271,13 +362,13 @@ pub async fn subscriptions_create(configuration: &configuration::Configuration, 
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsCreateError> = serde_json::from_str(&content).ok();
+        let entity: Option<CreateSubscriptionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Deletes the subscription. This cannot be undone. Needs `write:config` and the trading write scope of each side its subscription trades in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn subscriptions_delete(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsDeleteOutcome, Error<SubscriptionsDeleteError>> {
+pub async fn delete_subscription(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsDeleteOutcome, Error<DeleteSubscriptionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -322,13 +413,13 @@ pub async fn subscriptions_delete(configuration: &configuration::Configuration, 
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsDeleteError> = serde_json::from_str(&content).ok();
+        let entity: Option<DeleteSubscriptionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Deletes up to 100 subscriptions. This cannot be undone. Ids that are not on the account are reported in `not_found` and the others are deleted; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side its subscription trades in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn subscriptions_delete_many(configuration: &configuration::Configuration, ids_input: models::IdsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsDeleteManyOutcome, Error<SubscriptionsDeleteManyError>> {
+pub async fn delete_subscriptions(configuration: &configuration::Configuration, ids_input: models::IdsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsDeleteManyOutcome, Error<DeleteSubscriptionsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_ids_input = ids_input;
     let p_header_idempotency_key = idempotency_key;
@@ -374,13 +465,13 @@ pub async fn subscriptions_delete_many(configuration: &configuration::Configurat
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsDeleteManyError> = serde_json::from_str(&content).ok();
+        let entity: Option<DeleteSubscriptionsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Turns the subscription off. Needs `write:config` and the trading write scope of the side the subscription trades in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn subscriptions_disable(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsDisableOutcome, Error<SubscriptionsDisableError>> {
+pub async fn disable_subscription(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsDisableOutcome, Error<DisableSubscriptionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -425,13 +516,13 @@ pub async fn subscriptions_disable(configuration: &configuration::Configuration,
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsDisableError> = serde_json::from_str(&content).ok();
+        let entity: Option<DisableSubscriptionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Turns up to 100 subscriptions off. Ids that are already in that state are reported in `unchanged`, and ids that are not on the account in `not_found`; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side the subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn subscriptions_disable_many(configuration: &configuration::Configuration, ids_input: models::IdsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsDisableManyOutcome, Error<SubscriptionsDisableManyError>> {
+pub async fn disable_subscriptions(configuration: &configuration::Configuration, ids_input: models::IdsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsDisableManyOutcome, Error<DisableSubscriptionsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_ids_input = ids_input;
     let p_header_idempotency_key = idempotency_key;
@@ -477,13 +568,13 @@ pub async fn subscriptions_disable_many(configuration: &configuration::Configura
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsDisableManyError> = serde_json::from_str(&content).ok();
+        let entity: Option<DisableSubscriptionsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Turns the subscription on. Needs `write:config` and the trading write scope of the side the subscription trades in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn subscriptions_enable(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsEnableOutcome, Error<SubscriptionsEnableError>> {
+pub async fn enable_subscription(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsEnableOutcome, Error<EnableSubscriptionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -528,13 +619,13 @@ pub async fn subscriptions_enable(configuration: &configuration::Configuration, 
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsEnableError> = serde_json::from_str(&content).ok();
+        let entity: Option<EnableSubscriptionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Turns up to 100 subscriptions on. Ids that are already in that state are reported in `unchanged`, and ids that are not on the account in `not_found`; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side the subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn subscriptions_enable_many(configuration: &configuration::Configuration, ids_input: models::IdsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsEnableManyOutcome, Error<SubscriptionsEnableManyError>> {
+pub async fn enable_subscriptions(configuration: &configuration::Configuration, ids_input: models::IdsInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SubscriptionsEnableManyOutcome, Error<EnableSubscriptionsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_ids_input = ids_input;
     let p_header_idempotency_key = idempotency_key;
@@ -580,13 +671,13 @@ pub async fn subscriptions_enable_many(configuration: &configuration::Configurat
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsEnableManyError> = serde_json::from_str(&content).ok();
+        let entity: Option<EnableSubscriptionsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// One subscription of the account. It is not found when it, its strategy or its connection is deleted.  Needs the `read:trading` scope.
-pub async fn subscriptions_get(configuration: &configuration::Configuration, id: &str) -> Result<models::Subscription, Error<SubscriptionsGetError>> {
+pub async fn get_subscription(configuration: &configuration::Configuration, id: &str) -> Result<models::Subscription, Error<GetSubscriptionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
 
@@ -623,13 +714,13 @@ pub async fn subscriptions_get(configuration: &configuration::Configuration, id:
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetSubscriptionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The subscriptions of the account: a strategy connected to a broker account, with the settings its orders are placed by. Narrow them with `name`, `connection_account_id`, `mode` (`paper` or `live`, with or without an account), `strategy_id`, `symbol`, `owned` (default true: the subscriptions to your own strategies; false lists the ones to strategies of other accounts), `asset_class`, `allow_any_ticker` and `enabled`, order them with `order_by` (default `newest_first`, whatever sort the web app shows), and send `fields` to get only some of the members of each subscription (`id` and the ones named; `trade_configuration` is the heavy one, and is not worked out when it is left out); an id that is not on the account is a 404.  Needs the `read:trading` scope.
-pub async fn subscriptions_list(configuration: &configuration::Configuration, name: Option<&str>, connection_account_id: Option<&str>, mode: Option<models::TradingMode>, strategy_id: Option<&str>, symbol: Option<&str>, owned: Option<bool>, asset_class: Option<models::TickerAssetClass>, allow_any_ticker: Option<bool>, enabled: Option<bool>, order_by: Option<models::ListOrder>, fields: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::SubscriptionList, Error<SubscriptionsListError>> {
+pub async fn list_subscriptions(configuration: &configuration::Configuration, name: Option<&str>, connection_account_id: Option<&str>, mode: Option<models::TradingMode>, strategy_id: Option<&str>, symbol: Option<&str>, owned: Option<bool>, asset_class: Option<models::TickerAssetClass>, allow_any_ticker: Option<bool>, enabled: Option<bool>, order_by: Option<models::ListOrder>, fields: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::SubscriptionList, Error<ListSubscriptionsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_name = name;
     let p_query_connection_account_id = connection_account_id;
@@ -717,104 +808,13 @@ pub async fn subscriptions_list(configuration: &configuration::Configuration, na
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsListError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(ResponseContent { status, content, entity }))
-    }
-}
-
-/// The checklist before a subscription is promoted to live: its sizing, whether the live connection trades the asset class of the strategy, the market hours and the connection it would trade through. It changes nothing. `ready` is false when anything is in `blockers`, a disabled subscription included, and `next` lists what to do about the findings. Once nothing else blocks it, the live broker account is read too: whether it may trade the asset class, and its buying power (`live_account`); a call counts once against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account, for the connection account it checks. No order is planned. `connection_id` defaults to the connection the subscription has now. It takes no Idempotency-Key.  Needs the `read:trading` scope.
-pub async fn subscriptions_live_readiness_check(configuration: &configuration::Configuration, id: &str, check_live_readiness_input: Option<models::CheckLiveReadinessInput>) -> Result<models::LiveReadiness, Error<SubscriptionsLiveReadinessCheckError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_check_live_readiness_input = check_live_readiness_input;
-
-    let uri_str = format!("{}/v1/subscriptions/{id}/live-readiness", configuration.base_path, id=crate::apis::urlencode(p_path_id));
-    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
-
-    if let Some(ref user_agent) = configuration.user_agent {
-        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
-    }
-    if let Some(ref token) = configuration.oauth_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-    if let Some(ref token) = configuration.bearer_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_check_live_readiness_input);
-
-    let req = req_builder.build()?;
-    let resp = configuration.client.execute(req).await?;
-
-    let status = resp.status();
-    let content_type = resp
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("application/octet-stream");
-    let content_type = super::ContentType::from(content_type);
-
-    if !status.is_client_error() && !status.is_server_error() {
-        let content = resp.text().await?;
-        match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::LiveReadiness`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::LiveReadiness`")))),
-        }
-    } else {
-        let content = resp.text().await?;
-        let entity: Option<SubscriptionsLiveReadinessCheckError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(ResponseContent { status, content, entity }))
-    }
-}
-
-/// Compares the futures contracts the subscriptions trade to the platform's front and next month, with the latest rollovers of each, so a subscription that trades an expired contract can be found before a signal misses. A ticker that is not a futures contract is never stale. Send `subscription_id` to check one subscription, left out it checks every subscription of the account.  Needs the `read:trading` scope.
-pub async fn subscriptions_ticker_rollover_check(configuration: &configuration::Configuration, subscription_id: Option<&str>) -> Result<models::TickerRolloverCheck, Error<SubscriptionsTickerRolloverCheckError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_subscription_id = subscription_id;
-
-    let uri_str = format!("{}/v1/subscriptions/ticker-rollover", configuration.base_path);
-    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
-
-    if let Some(ref param_value) = p_query_subscription_id {
-        req_builder = req_builder.query(&[("subscription_id", &param_value.to_string())]);
-    }
-    if let Some(ref user_agent) = configuration.user_agent {
-        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
-    }
-    if let Some(ref token) = configuration.oauth_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-    if let Some(ref token) = configuration.bearer_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-
-    let req = req_builder.build()?;
-    let resp = configuration.client.execute(req).await?;
-
-    let status = resp.status();
-    let content_type = resp
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("application/octet-stream");
-    let content_type = super::ContentType::from(content_type);
-
-    if !status.is_client_error() && !status.is_server_error() {
-        let content = resp.text().await?;
-        match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::TickerRolloverCheck`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::TickerRolloverCheck`")))),
-        }
-    } else {
-        let content = resp.text().await?;
-        let entity: Option<SubscriptionsTickerRolloverCheckError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListSubscriptionsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Only the members sent change. To switch `quantity_calculation_method`, send the new method with its value and the previous method's member as `null` in the same call (`quantity: null` when leaving `fixed_quantity`). Changing how orders are placed on a subscription that submits its own orders, switching `auto_submit` on, and moving it to another connection or mode need the write scope of the mode involved: write:trading:live for live, write:trading:paper for paper. With `dry_run=true` it changes nothing and answers the subscription as it would be after the change (the same object the write answers) and `changed`, the members whose value would change, including ones that were not sent.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: nothing more; `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn subscriptions_update(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, update_subscription_input: Option<models::UpdateSubscriptionInput>) -> Result<models::SubscriptionsUpdateOutcome, Error<SubscriptionsUpdateError>> {
+pub async fn update_subscription(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, update_subscription_input: Option<models::UpdateSubscriptionInput>) -> Result<models::SubscriptionsUpdateOutcome, Error<UpdateSubscriptionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -861,7 +861,7 @@ pub async fn subscriptions_update(configuration: &configuration::Configuration, 
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SubscriptionsUpdateError> = serde_json::from_str(&content).ok();
+        let entity: Option<UpdateSubscriptionError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

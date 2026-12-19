@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`connection_accounts_options_expirations_list`]
+/// struct for typed errors of method [`list_connection_account_option_expirations`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsOptionsExpirationsListError {
+pub enum ListConnectionAccountOptionExpirationsError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -33,10 +33,10 @@ pub enum ConnectionAccountsOptionsExpirationsListError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_options_strikes_list`]
+/// struct for typed errors of method [`list_connection_account_option_strikes`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsOptionsStrikesListError {
+pub enum ListConnectionAccountOptionStrikesError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -53,7 +53,7 @@ pub enum ConnectionAccountsOptionsStrikesListError {
 
 
 /// The expiration dates the broker of the connection account lists for a stock, an ETF or an index, read from the broker now (never cached, so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account), by ascending date. `type` is the calendar kind of the date and `roots` the option roots listed on it. The answer is one bounded list, not a page: at most 500 dates, with `total` the number the broker listed and `truncated` true when some are left out, in which case narrow with `expiration_type`. A broker without options support, or a symbol with no option chain, is a 422.  Needs the `read:trading` scope.
-pub async fn connection_accounts_options_expirations_list(configuration: &configuration::Configuration, id: &str, symbol: &str, expiration_type: Option<models::ExpirationType>, mode: Option<models::TradingMode>) -> Result<models::OptionExpirations, Error<ConnectionAccountsOptionsExpirationsListError>> {
+pub async fn list_connection_account_option_expirations(configuration: &configuration::Configuration, id: &str, symbol: &str, expiration_type: Option<models::ExpirationType>, mode: Option<models::TradingMode>) -> Result<models::OptionExpirations, Error<ListConnectionAccountOptionExpirationsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_symbol = symbol;
@@ -100,13 +100,13 @@ pub async fn connection_accounts_options_expirations_list(configuration: &config
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsOptionsExpirationsListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListConnectionAccountOptionExpirationsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The strikes the broker of the connection account lists for one expiration, read from the broker now (never cached, so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). At most `strike_count` rows come back, the ones nearest the current price of the underlying (the middle of the list when there is no quote), by ascending price; an index can list one price under two roots (SPX and SPXW), each is a row. With `option_type`, each row also carries the TradersPost option symbol of that contract, the form a signal accepts as its ticker. The answer is one bounded list, not a page: `total` is how many rows the broker listed and `truncated` is true when `strike_count` left some out. `price` is a decimal string.  Needs the `read:trading` scope.
-pub async fn connection_accounts_options_strikes_list(configuration: &configuration::Configuration, id: &str, symbol: &str, expiration_date: &str, option_type: Option<models::OptionType>, strike_count: Option<i32>, expiration_type: Option<models::ExpirationType>, mode: Option<models::TradingMode>) -> Result<models::OptionStrikes, Error<ConnectionAccountsOptionsStrikesListError>> {
+pub async fn list_connection_account_option_strikes(configuration: &configuration::Configuration, id: &str, symbol: &str, expiration_date: &str, option_type: Option<models::OptionType>, strike_count: Option<i32>, expiration_type: Option<models::ExpirationType>, mode: Option<models::TradingMode>) -> Result<models::OptionStrikes, Error<ListConnectionAccountOptionStrikesError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_symbol = symbol;
@@ -163,7 +163,7 @@ pub async fn connection_accounts_options_strikes_list(configuration: &configurat
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsOptionsStrikesListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListConnectionAccountOptionStrikesError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`connection_accounts_orders_cancel`]
+/// struct for typed errors of method [`cancel_all_connection_account_orders`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsOrdersCancelError {
+pub enum CancelAllConnectionAccountOrdersError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -34,10 +34,10 @@ pub enum ConnectionAccountsOrdersCancelError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_orders_cancel_all`]
+/// struct for typed errors of method [`cancel_connection_account_order`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsOrdersCancelAllError {
+pub enum CancelConnectionAccountOrderError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -53,68 +53,10 @@ pub enum ConnectionAccountsOrdersCancelAllError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_orders_create`]
+/// struct for typed errors of method [`create_connection_account_order`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsOrdersCreateError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status413(models::Problem),
-    Status415(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status502(models::Problem),
-    Status503(models::Problem),
-    Status504(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_orders_get`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsOrdersGetError {
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status502(models::Problem),
-    Status503(models::Problem),
-    Status504(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_orders_list`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsOrdersListError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status502(models::Problem),
-    Status503(models::Problem),
-    Status504(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`connection_accounts_orders_modify`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ConnectionAccountsOrdersModifyError {
+pub enum CreateConnectionAccountOrderError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -132,65 +74,67 @@ pub enum ConnectionAccountsOrdersModifyError {
     UnknownValue(serde_json::Value),
 }
 
-
-/// Asks the broker to cancel one open order of the account, by the id the broker gave it. It needs the write scope of the side the account trades in. The Idempotency-Key is optional: send one when you may retry. The broker is asked to cancel by id without reading the order first, so the answer is the id the cancel was accepted for, with the status `submitted`: read the order to see it. An order that is already filled, canceled or unknown is refused by the broker, a 422 `order_cancel_failed`, which does not use the key up. A cancel is harmless to repeat, so no failure uses the key up (the same key runs again) except a lost connection to our database, whose answer says the key is kept. With `dry_run=true` it finds the open order a cancel would act on and cancels nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn connection_accounts_orders_cancel(configuration: &configuration::Configuration, id: &str, order_id: &str, mode: Option<models::TradingMode>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsOrdersCancelOutcome, Error<ConnectionAccountsOrdersCancelError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_order_id = order_id;
-    let p_query_mode = mode;
-    let p_header_idempotency_key = idempotency_key;
-    let p_query_dry_run = dry_run;
-
-    let uri_str = format!("{}/v1/connection-accounts/{id}/orders/{order_id}", configuration.base_path, id=crate::apis::urlencode(p_path_id), order_id=crate::apis::urlencode(p_path_order_id));
-    let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
-
-    if let Some(ref param_value) = p_query_mode {
-        req_builder = req_builder.query(&[("mode", &param_value.to_string())]);
-    }
-    if let Some(ref param_value) = p_query_dry_run {
-        req_builder = req_builder.query(&[("dry_run", &param_value.to_string())]);
-    }
-    if let Some(ref user_agent) = configuration.user_agent {
-        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
-    }
-    if let Some(param_value) = p_header_idempotency_key {
-        req_builder = req_builder.header("Idempotency-Key", param_value.to_string());
-    }
-    if let Some(ref token) = configuration.oauth_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-    if let Some(ref token) = configuration.bearer_access_token {
-        req_builder = req_builder.bearer_auth(token.to_owned());
-    };
-
-    let req = req_builder.build()?;
-    let resp = configuration.client.execute(req).await?;
-
-    let status = resp.status();
-    let content_type = resp
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("application/octet-stream");
-    let content_type = super::ContentType::from(content_type);
-
-    if !status.is_client_error() && !status.is_server_error() {
-        let content = resp.text().await?;
-        match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ConnectionAccountsOrdersCancelOutcome`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ConnectionAccountsOrdersCancelOutcome`")))),
-        }
-    } else {
-        let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsOrdersCancelError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(ResponseContent { status, content, entity }))
-    }
+/// struct for typed errors of method [`get_connection_account_order`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetConnectionAccountOrderError {
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status502(models::Problem),
+    Status503(models::Problem),
+    Status504(models::Problem),
+    UnknownValue(serde_json::Value),
 }
+
+/// struct for typed errors of method [`list_connection_account_orders`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ListConnectionAccountOrdersError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status502(models::Problem),
+    Status503(models::Problem),
+    Status504(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`modify_connection_account_order`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ModifyConnectionAccountOrderError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status413(models::Problem),
+    Status415(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status502(models::Problem),
+    Status503(models::Problem),
+    Status504(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
 
 /// Asks the broker to cancel every open order of the account (a broker with one cancel-everything call gets that one call when no filter is sent, whatever the number of orders; any other broker is sent one request per order, all started together before any answer is read, and more than 5 matching orders is a 422 `too_many_orders` with nothing sent: send `symbols` to cancel fewer at a time, and a dry run is refused the same way), or only the open orders in the `symbols` and `asset_classes` you name (both given: an order must match both, so `symbols=AAPL&asset_classes=crypto` matches nothing, as AAPL is a stock). A list that is sent but empty (`symbols=`) is a 422, never read as every order. A filter that matches no open order cancels nothing and answers `applied`. It needs the write scope of the side the account trades in (`write:trading:paper` or `write:trading:live`). The Idempotency-Key is optional: send one when you may retry. A cancel the broker accepted is not the same as an order that is gone: read the open orders to confirm, and an order in `failed` may still be working at the broker. A cancel is harmless to repeat, so a call that fails does not use its key up (the same key runs again, and cancels only what is still open) except after a lost connection to our database, whose answer says the key is kept. If an error stops the cancel half way the answer is still 200 with `stopped` true: the orders in `canceled_order_ids` were accepted, those in `unknown_order_ids` may have been canceled, those in `not_attempted_order_ids` were not sent, and, as for any 200, the same key replays that answer. Read the open orders, then cancel what remains with a new key. With `dry_run=true` it lists the open orders a cancel would act on and cancels nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn connection_accounts_orders_cancel_all(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, symbols: Option<&str>, asset_classes: Option<&str>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsOrdersCancelAllOutcome, Error<ConnectionAccountsOrdersCancelAllError>> {
+pub async fn cancel_all_connection_account_orders(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, symbols: Option<&str>, asset_classes: Option<&str>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsOrdersCancelAllOutcome, Error<CancelAllConnectionAccountOrdersError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_mode = mode;
@@ -247,13 +191,69 @@ pub async fn connection_accounts_orders_cancel_all(configuration: &configuration
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsOrdersCancelAllError> = serde_json::from_str(&content).ok();
+        let entity: Option<CancelAllConnectionAccountOrdersError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// Asks the broker to cancel one open order of the account, by the id the broker gave it. It needs the write scope of the side the account trades in. The Idempotency-Key is optional: send one when you may retry. The broker is asked to cancel by id without reading the order first, so the answer is the id the cancel was accepted for, with the status `submitted`: read the order to see it. An order that is already filled, canceled or unknown is refused by the broker, a 422 `order_cancel_failed`, which does not use the key up. A cancel is harmless to repeat, so no failure uses the key up (the same key runs again) except a lost connection to our database, whose answer says the key is kept. With `dry_run=true` it finds the open order a cancel would act on and cancels nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
+pub async fn cancel_connection_account_order(configuration: &configuration::Configuration, id: &str, order_id: &str, mode: Option<models::TradingMode>, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsOrdersCancelOutcome, Error<CancelConnectionAccountOrderError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_order_id = order_id;
+    let p_query_mode = mode;
+    let p_header_idempotency_key = idempotency_key;
+    let p_query_dry_run = dry_run;
+
+    let uri_str = format!("{}/v1/connection-accounts/{id}/orders/{order_id}", configuration.base_path, id=crate::apis::urlencode(p_path_id), order_id=crate::apis::urlencode(p_path_order_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
+
+    if let Some(ref param_value) = p_query_mode {
+        req_builder = req_builder.query(&[("mode", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_dry_run {
+        req_builder = req_builder.query(&[("dry_run", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(param_value) = p_header_idempotency_key {
+        req_builder = req_builder.header("Idempotency-Key", param_value.to_string());
+    }
+    if let Some(ref token) = configuration.oauth_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ConnectionAccountsOrdersCancelOutcome`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ConnectionAccountsOrdersCancelOutcome`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<CancelConnectionAccountOrderError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Sends one new order to the broker of the connection account, paper or live, and only to it: the order is never copied onto another account. It takes the same checks as the manual order ticket (an active TradersPost account, no new entry while the account is entry-locked, the ticker quantity limits, and only what the broker supports; see `GET /v1/brokers/{id}/capabilities`) and plans again from the broker's current state, so preview it first with `dry_run=true`. It needs the write scope of the side the order goes to: `write:trading:paper` for a paper account and `write:trading:live` for a live one. The `result` of the answer is `{ order, warnings }`: `order` is the order as the broker returned it, the same object as `GET .../orders/{order_id}`, and `warnings` the warnings the planner produced (a reduced quantity, a side swap, a delayed quote), the same words as in the dry run plan, empty when there are none. A broker that rejects the order is a 422 `order_rejected` with its reasons, never a 2xx. An order the broker accepted is always a 201, never an error. The order is not read back: `order` is the order as it was sent, with the id the broker gave it, `status` is `submitted` and its fill fields are empty until you read it; do not send it again. With `dry_run=true` it sends nothing and reserves no key: it answers 200 with the plan as the `preview`, what the order would do with every check of the real one (the order as the broker would receive it with its exit legs, the estimated price, quantity and amount, the `warnings` and `blocked_by`, the reasons it cannot be sent; a blocked order is still a 200). The preview reads the broker (positions and the quote), so it counts against the broker read rate limit, and it needs the same write scope as the real call. **It is never retried.** The Idempotency-Key is optional, and a call with a key that fails after it started, whatever the failure was, keeps its key: the same key is then refused with 409 and the answer says whether anything was sent. Read the orders and positions first, and only if the order was not placed send it again with a new key. TradersPost names the order itself: with a key the `client_order_id` is derived from it, so a broker that refuses a repeated client order id is a second wall behind the key (Tradier, Schwab and Moomoo refuse none).  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn connection_accounts_orders_create(configuration: &configuration::Configuration, id: &str, create_order_input: models::CreateOrderInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsOrdersCreatePreviewed, Error<ConnectionAccountsOrdersCreateError>> {
+pub async fn create_connection_account_order(configuration: &configuration::Configuration, id: &str, create_order_input: models::CreateOrderInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::ConnectionAccountsOrdersCreatePreviewed, Error<CreateConnectionAccountOrderError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_body_create_order_input = create_order_input;
@@ -300,13 +300,13 @@ pub async fn connection_accounts_orders_create(configuration: &configuration::Co
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsOrdersCreateError> = serde_json::from_str(&content).ok();
+        let entity: Option<CreateConnectionAccountOrderError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// One order of the account, open or not, by the id the broker gave it, read from the broker now (so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). An order the broker does not know is a 404 `order_not_found`.  Needs the `read:trading` scope.
-pub async fn connection_accounts_orders_get(configuration: &configuration::Configuration, id: &str, order_id: &str, mode: Option<models::TradingMode>) -> Result<models::Order, Error<ConnectionAccountsOrdersGetError>> {
+pub async fn get_connection_account_order(configuration: &configuration::Configuration, id: &str, order_id: &str, mode: Option<models::TradingMode>) -> Result<models::Order, Error<GetConnectionAccountOrderError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_path_order_id = order_id;
@@ -348,13 +348,13 @@ pub async fn connection_accounts_orders_get(configuration: &configuration::Confi
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsOrdersGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetConnectionAccountOrderError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The orders the broker reports for the account, read from the broker now (never cached, so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). Choose with `status`: `open` (the default) the orders the broker still works, `closed` the orders that are filled, canceled, rejected or expired, or `all` both. `symbols` and `asset_classes` narrow the list (both given: an order must match both) before it is cut into pages, so the pages are those of the narrowed list. The broker answers with one list, which is cut into pages: `next_cursor` goes to the next cut of that list, so a page read later is cut from a fresh list and orders that changed in between can move between pages. Quantities and prices are decimal strings.  Needs the `read:trading` scope.
-pub async fn connection_accounts_orders_list(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, status: Option<models::OrderStatusFilter>, symbols: Option<&str>, asset_classes: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::OrderList, Error<ConnectionAccountsOrdersListError>> {
+pub async fn list_connection_account_orders(configuration: &configuration::Configuration, id: &str, mode: Option<models::TradingMode>, status: Option<models::OrderStatusFilter>, symbols: Option<&str>, asset_classes: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::OrderList, Error<ListConnectionAccountOrdersError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_mode = mode;
@@ -415,13 +415,13 @@ pub async fn connection_accounts_orders_list(configuration: &configuration::Conf
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsOrdersListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListConnectionAccountOrdersError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Changes one open order of the connection account at its broker, by the id the broker gave it. Send only the fields to change (`quantity`, `limit_price`, `stop_price`, `trail_amount`, `trail_percent` and `time_in_force`); an omitted field stays as it is. A field the broker does not support is a 422 `unsupported_modify_field` (see `supported_modify_fields` of `GET /v1/brokers/{id}/capabilities`), and so is a field that does not belong on the order type: a limit price only on a limit order, a stop price only on a stop order, a trail only on a trailing stop. An order that is closed, a draft or not modifiable is a 409 `order_not_modifiable`, and an id that is not an open order is a 404 `order_not_found`. It needs the write scope of the side the account trades in: `write:trading:paper` or `write:trading:live`. The `result` is `{ previous_order_id, order_id, has_new_order_id, order, warnings }`: a broker that answers a modify with a new order id (`modify_returns_new_order_id` of its capabilities) makes `order_id` differ from `previous_order_id`, and later reads and cancels use the new one; a broker that keeps the id answers the order as it was sent, not the values from before the change. With `dry_run=true` it sends nothing: it answers 200 with the order as it would be sent as the `preview`, and reads the broker, so it counts against the broker read rate limit. **It is never retried.** The Idempotency-Key is optional, and a call with a key that fails after it started keeps its key: the same key is then refused with 409 and the answer says whether anything was sent. Read the order first, and only if it was not changed send the change again with a new key.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn connection_accounts_orders_modify(configuration: &configuration::Configuration, id: &str, order_id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, modify_order_input: Option<models::ModifyOrderInput>) -> Result<models::ConnectionAccountsOrdersModifyOutcome, Error<ConnectionAccountsOrdersModifyError>> {
+pub async fn modify_connection_account_order(configuration: &configuration::Configuration, id: &str, order_id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, modify_order_input: Option<models::ModifyOrderInput>) -> Result<models::ConnectionAccountsOrdersModifyOutcome, Error<ModifyConnectionAccountOrderError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_path_order_id = order_id;
@@ -469,7 +469,7 @@ pub async fn connection_accounts_orders_modify(configuration: &configuration::Co
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsOrdersModifyError> = serde_json::from_str(&content).ok();
+        let entity: Option<ModifyConnectionAccountOrderError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

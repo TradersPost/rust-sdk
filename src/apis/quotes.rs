@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`connection_accounts_quotes_get`]
+/// struct for typed errors of method [`get_connection_account_quote`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsQuotesGetError {
+pub enum GetConnectionAccountQuoteError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -33,10 +33,10 @@ pub enum ConnectionAccountsQuotesGetError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`connection_accounts_quotes_list`]
+/// struct for typed errors of method [`list_connection_account_quotes`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum ConnectionAccountsQuotesListError {
+pub enum ListConnectionAccountQuotesError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -53,7 +53,7 @@ pub enum ConnectionAccountsQuotesListError {
 
 
 /// The broker's own current quote of one symbol, read from the broker now (never cached, so it counts against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). `symbol` is a query parameter, so a space, a slash or a `!` in it is allowed once the URL is encoded. It works for stocks, OCC options, index options, futures and crypto. `bid`, `ask`, `last` and `mark` are decimal strings, null when the broker sent none; a broker that reports only a last price repeats it as bid and ask. `time` is when the broker says the quote was made and `status` says whether it is `realtime` or `delayed` (`unknown` when the broker does not say): compare `time` with the clock to judge how fresh it is. A broker without a quote API is a 422 and a symbol it has no quote for a 404, never a guessed price.  Needs the `read:trading` scope.
-pub async fn connection_accounts_quotes_get(configuration: &configuration::Configuration, id: &str, symbol: &str, asset_class: Option<models::TickerAssetClass>, mode: Option<models::TradingMode>) -> Result<models::Quote, Error<ConnectionAccountsQuotesGetError>> {
+pub async fn get_connection_account_quote(configuration: &configuration::Configuration, id: &str, symbol: &str, asset_class: Option<models::TickerAssetClass>, mode: Option<models::TradingMode>) -> Result<models::Quote, Error<GetConnectionAccountQuoteError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_symbol = symbol;
@@ -100,13 +100,13 @@ pub async fn connection_accounts_quotes_get(configuration: &configuration::Confi
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsQuotesGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetConnectionAccountQuoteError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The broker's own current quotes of up to 25 symbols in one read, read from the broker now (never cached, so it counts once against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account). Each quote is the same object as `GET .../quote`. A symbol the broker has no quote for is not an error: it is listed in `missing`, and the quotes it did return still come back, in the order asked. A symbol asked twice is quoted once. A broker without a quote API is a 422, and a symbol that cannot be read, or more than 25, a 422 on `symbols`.  Needs the `read:trading` scope.
-pub async fn connection_accounts_quotes_list(configuration: &configuration::Configuration, id: &str, symbols: &str, asset_class: Option<models::TickerAssetClass>, mode: Option<models::TradingMode>) -> Result<models::QuoteList, Error<ConnectionAccountsQuotesListError>> {
+pub async fn list_connection_account_quotes(configuration: &configuration::Configuration, id: &str, symbols: &str, asset_class: Option<models::TickerAssetClass>, mode: Option<models::TradingMode>) -> Result<models::QuoteList, Error<ListConnectionAccountQuotesError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_query_symbols = symbols;
@@ -153,7 +153,7 @@ pub async fn connection_accounts_quotes_list(configuration: &configuration::Conf
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<ConnectionAccountsQuotesListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListConnectionAccountQuotesError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

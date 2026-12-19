@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`trades_approve`]
+/// struct for typed errors of method [`approve_trade`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TradesApproveError {
+pub enum ApproveTradeError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -32,10 +32,10 @@ pub enum TradesApproveError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`trades_get`]
+/// struct for typed errors of method [`get_trade`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TradesGetError {
+pub enum GetTradeError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -46,10 +46,10 @@ pub enum TradesGetError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`trades_list`]
+/// struct for typed errors of method [`list_trades`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TradesListError {
+pub enum ListTradesError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -62,27 +62,10 @@ pub enum TradesListError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`trades_mark_read`]
+/// struct for typed errors of method [`mark_trade_read`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TradesMarkReadError {
-    Status400(models::Problem),
-    Status401(models::Problem),
-    Status402(models::Problem),
-    Status403(models::Problem),
-    Status404(models::Problem),
-    Status409(models::Problem),
-    Status422(models::Problem),
-    Status429(models::Problem),
-    Status500(models::Problem),
-    Status503(models::Problem),
-    UnknownValue(serde_json::Value),
-}
-
-/// struct for typed errors of method [`trades_reject`]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum TradesRejectError {
+pub enum MarkTradeReadError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -96,10 +79,10 @@ pub enum TradesRejectError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`trades_retry`]
+/// struct for typed errors of method [`reject_trade`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TradesRetryError {
+pub enum RejectTradeError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -113,10 +96,10 @@ pub enum TradesRetryError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`trades_unqueue`]
+/// struct for typed errors of method [`retry_trade`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TradesUnqueueError {
+pub enum RetryTradeError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -130,10 +113,27 @@ pub enum TradesUnqueueError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`trades_update`]
+/// struct for typed errors of method [`unqueue_trade`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum TradesUpdateError {
+pub enum UnqueueTradeError {
+    Status400(models::Problem),
+    Status401(models::Problem),
+    Status402(models::Problem),
+    Status403(models::Problem),
+    Status404(models::Problem),
+    Status409(models::Problem),
+    Status422(models::Problem),
+    Status429(models::Problem),
+    Status500(models::Problem),
+    Status503(models::Problem),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`update_trade`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum UpdateTradeError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -151,7 +151,7 @@ pub enum TradesUpdateError {
 
 
 /// Approves one manual trade, which sends its orders to the broker. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one. This cannot be undone. A trade is approved once: of two approvals, or an approval and a rejection, sent at the same moment (by the API, the web app or an agent), only the first is applied and the other answers 409 `trade_action_not_allowed`, and so does a retry without a key (or with a new one) of an approval that was applied; a retry with the same key gets the first answer back. With `dry_run=true` it checks the trade can be approved and changes nothing.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn trades_approve(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesApproveOutcome, Error<TradesApproveError>> {
+pub async fn approve_trade(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesApproveOutcome, Error<ApproveTradeError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -196,13 +196,13 @@ pub async fn trades_approve(configuration: &configuration::Configuration, id: &s
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TradesApproveError> = serde_json::from_str(&content).ok();
+        let entity: Option<ApproveTradeError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// One trade of the account.  Needs the `read:trading` scope.
-pub async fn trades_get(configuration: &configuration::Configuration, id: &str) -> Result<models::Trade, Error<TradesGetError>> {
+pub async fn get_trade(configuration: &configuration::Configuration, id: &str) -> Result<models::Trade, Error<GetTradeError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
 
@@ -239,13 +239,13 @@ pub async fn trades_get(configuration: &configuration::Configuration, id: &str) 
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TradesGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetTradeError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The trades of the account, newest first: what each signal made a subscription do, its plan, its status and what the broker did with its orders. Narrow them with `id`, `connection_account_id` (and `mode`), `strategy_id`, `subscription_id`, `signal_id` (the trades one signal made), `symbol`, `status`, `asset_class` and a window of time (`date_range`, with `start` and `end` for `custom`); an id that is not on the account is a 404. Send `fields` to get only some of the members of each trade (`id` and the ones named; `trade_configuration` is the heavy one, and is not worked out when it is left out).  Needs the `read:trading` scope.
-pub async fn trades_list(configuration: &configuration::Configuration, id: Option<&str>, connection_account_id: Option<&str>, mode: Option<models::TradingMode>, strategy_id: Option<&str>, subscription_id: Option<&str>, signal_id: Option<&str>, symbol: Option<&str>, status: Option<models::TradeStatus>, asset_class: Option<models::TickerAssetClass>, date_range: Option<models::DateRange>, start: Option<&str>, end: Option<&str>, fields: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::TradeList, Error<TradesListError>> {
+pub async fn list_trades(configuration: &configuration::Configuration, id: Option<&str>, connection_account_id: Option<&str>, mode: Option<models::TradingMode>, strategy_id: Option<&str>, subscription_id: Option<&str>, signal_id: Option<&str>, symbol: Option<&str>, status: Option<models::TradeStatus>, asset_class: Option<models::TickerAssetClass>, date_range: Option<models::DateRange>, start: Option<&str>, end: Option<&str>, fields: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::TradeList, Error<ListTradesError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_id = id;
     let p_query_connection_account_id = connection_account_id;
@@ -341,13 +341,13 @@ pub async fn trades_list(configuration: &configuration::Configuration, id: Optio
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TradesListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListTradesError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Marks one trade as read. This changes how the trade is shown and sends nothing to a broker, so it needs only the write:config scope. With `dry_run=true` it checks the trade can be marked and changes nothing.  Needs the `write:config` scope.
-pub async fn trades_mark_read(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesMarkReadOutcome, Error<TradesMarkReadError>> {
+pub async fn mark_trade_read(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesMarkReadOutcome, Error<MarkTradeReadError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -392,13 +392,13 @@ pub async fn trades_mark_read(configuration: &configuration::Configuration, id: 
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TradesMarkReadError> = serde_json::from_str(&content).ok();
+        let entity: Option<MarkTradeReadError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Rejects one manual trade, so its orders are never sent. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one. A rejection never overrides an approval, or the other way round: of the two sent at the same moment only the first is applied, and the other answers 409 `trade_action_not_allowed`. With `dry_run=true` it checks the trade can be rejected and changes nothing.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn trades_reject(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesRejectOutcome, Error<TradesRejectError>> {
+pub async fn reject_trade(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesRejectOutcome, Error<RejectTradeError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -443,13 +443,13 @@ pub async fn trades_reject(configuration: &configuration::Configuration, id: &st
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TradesRejectError> = serde_json::from_str(&content).ok();
+        let entity: Option<RejectTradeError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Retries one ignored, rejected or failed trade as a new manual trade and returns the new trade. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one. Each call that is applied makes a new trade, so send an Idempotency-Key: a retry with the same key gets the first new trade back, while one without a key, or with a new key, makes another (each new trade still waits for its own approval). Of two retries of the same trade sent at the same moment, one makes the new trade and the other is `409` `trade_action_not_allowed`. With `dry_run=true` it checks the trade can be retried and changes nothing.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn trades_retry(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesRetryOutcome, Error<TradesRetryError>> {
+pub async fn retry_trade(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesRetryOutcome, Error<RetryTradeError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -494,13 +494,13 @@ pub async fn trades_retry(configuration: &configuration::Configuration, id: &str
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TradesRetryError> = serde_json::from_str(&content).ok();
+        let entity: Option<RetryTradeError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Takes a queued trade out of the queue and back to new, to be approved by hand. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one. A trade the queue sent for execution after this call read it is not taken back: the call answers 409 `trade_action_not_allowed`. With `dry_run=true` it checks the trade can be unqueued and changes nothing.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-pub async fn trades_unqueue(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesUnqueueOutcome, Error<TradesUnqueueError>> {
+pub async fn unqueue_trade(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::TradesUnqueueOutcome, Error<UnqueueTradeError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -545,13 +545,13 @@ pub async fn trades_unqueue(configuration: &configuration::Configuration, id: &s
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TradesUnqueueError> = serde_json::from_str(&content).ok();
+        let entity: Option<UnqueueTradeError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Changes how one new manual trade places its orders, before it is approved. Only the members sent change. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one, and the scope of the side it reaches when `connection_account_id` or `mode` moves it. A trade that is no longer new (approved, rejected or already sent), or whose orders were placed while the change was made, cannot be changed: 409 `trade_action_not_allowed`. A trade that is still being planned (it holds no plan yet, as right after a change of its settings) is a 422 `validation_failed` that says to read it again later. With `dry_run=true` it changes nothing and answers the trade as it would be after the change (the same object the write answers) and `changed`, the members whose value would change, including ones that were not sent.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn trades_update(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, update_trade_input: Option<models::UpdateTradeInput>) -> Result<models::TradesUpdateOutcome, Error<TradesUpdateError>> {
+pub async fn update_trade(configuration: &configuration::Configuration, id: &str, idempotency_key: Option<&str>, dry_run: Option<bool>, update_trade_input: Option<models::UpdateTradeInput>) -> Result<models::TradesUpdateOutcome, Error<UpdateTradeError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
     let p_header_idempotency_key = idempotency_key;
@@ -598,7 +598,7 @@ pub async fn trades_update(configuration: &configuration::Configuration, id: &st
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<TradesUpdateError> = serde_json::from_str(&content).ok();
+        let entity: Option<UpdateTradeError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

@@ -15,10 +15,10 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
-/// struct for typed errors of method [`signals_build`]
+/// struct for typed errors of method [`build_signal`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SignalsBuildError {
+pub enum BuildSignalError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -33,10 +33,10 @@ pub enum SignalsBuildError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`signals_get`]
+/// struct for typed errors of method [`get_signal`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SignalsGetError {
+pub enum GetSignalError {
     Status401(models::Problem),
     Status402(models::Problem),
     Status403(models::Problem),
@@ -47,10 +47,10 @@ pub enum SignalsGetError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`signals_list`]
+/// struct for typed errors of method [`list_signals`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SignalsListError {
+pub enum ListSignalsError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -63,10 +63,10 @@ pub enum SignalsListError {
     UnknownValue(serde_json::Value),
 }
 
-/// struct for typed errors of method [`signals_submit`]
+/// struct for typed errors of method [`submit_signal`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum SignalsSubmitError {
+pub enum SubmitSignalError {
     Status400(models::Problem),
     Status401(models::Problem),
     Status402(models::Problem),
@@ -84,7 +84,7 @@ pub enum SignalsSubmitError {
 
 
 /// Builds the text to paste into an alert from a signal `payload` (answered as the payload TradersPost reads): with `source` `tradingview` (the default) the dynamic fields are TradingView placeholders, with `generic` it is the literal JSON. It sends nothing and takes no Idempotency-Key. A payload that is not complete or not valid is not refused: the alert is built and the answer says `valid` and lists the mistakes in `errors`, exactly as the dry run of `POST /v1/signals` does. With `dry_run=true` there it also shows what sending would do.  Needs the `read:trading` scope.
-pub async fn signals_build(configuration: &configuration::Configuration, build_signal_input: models::BuildSignalInput) -> Result<models::SignalBuild, Error<SignalsBuildError>> {
+pub async fn build_signal(configuration: &configuration::Configuration, build_signal_input: models::BuildSignalInput) -> Result<models::SignalBuild, Error<BuildSignalError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_build_signal_input = build_signal_input;
 
@@ -122,13 +122,13 @@ pub async fn signals_build(configuration: &configuration::Configuration, build_s
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SignalsBuildError> = serde_json::from_str(&content).ok();
+        let entity: Option<BuildSignalError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// One signal a webhook of the account received, with how it was answered. Read the trades it made with `GET /v1/trades` and match `signal_id`.  Needs the `read:trading` scope.
-pub async fn signals_get(configuration: &configuration::Configuration, id: &str) -> Result<models::Signal, Error<SignalsGetError>> {
+pub async fn get_signal(configuration: &configuration::Configuration, id: &str) -> Result<models::Signal, Error<GetSignalError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
 
@@ -165,13 +165,13 @@ pub async fn signals_get(configuration: &configuration::Configuration, id: &str)
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SignalsGetError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetSignalError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// The signals the webhooks of the account received, newest first, with how each was answered. A signal that was sent to the webhook of a strategy and one that was sent with `POST /v1/signals` are the same thing. Narrow them with `strategy_id`, `webhook_id`, `symbol`, `status` (`success` or `failed`), `asset_class` and a window of time (`date_range`, with `start` and `end` for `custom`). The payload is what the alert sent, with any member that looks like a secret hidden; the raw request is never part of it. Each signal also carries who sent it: `ip`, `user_agent` and, when known, `sent_by`.  Needs the `read:trading` scope.
-pub async fn signals_list(configuration: &configuration::Configuration, strategy_id: Option<&str>, webhook_id: Option<&str>, symbol: Option<&str>, status: Option<&str>, asset_class: Option<models::TickerAssetClass>, date_range: Option<models::DateRange>, start: Option<&str>, end: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::SignalList, Error<SignalsListError>> {
+pub async fn list_signals(configuration: &configuration::Configuration, strategy_id: Option<&str>, webhook_id: Option<&str>, symbol: Option<&str>, status: Option<&str>, asset_class: Option<models::TickerAssetClass>, date_range: Option<models::DateRange>, start: Option<&str>, end: Option<&str>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::SignalList, Error<ListSignalsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_strategy_id = strategy_id;
     let p_query_webhook_id = webhook_id;
@@ -247,13 +247,13 @@ pub async fn signals_list(configuration: &configuration::Configuration, strategy
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SignalsListError> = serde_json::from_str(&content).ok();
+        let entity: Option<ListSignalsError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
 
 /// Sends a signal to a strategy of the account, the same as an alert to its webhook. It goes to every enabled subscription of the strategy, paper and live, so the token needs the trading write scope of every side the strategy reaches: `write:trading:live` for a strategy with live subscriptions and `write:trading:paper` for one with paper subscriptions, and `write:trading:paper` at least when it has none. It needs no `write:config`. The signal is logged with the address of the client that sent it (`ip`). The trades it makes come later: read them with `GET /v1/trades` and match `signal_id`. A payload with mistakes is refused with 422 `invalid_payload`, whose `errors` are exactly the `errors` of the dry run (a `code`, a `title` and a `description` for each). A valid payload is always accepted and recorded with 201, even when it makes no trade (no subscription takes the ticker, or the subscriptions are disabled or paused): the `result` has the `signal` and no trades, and the dry run says why in `no_trade_reason`. `verification` is never confirmed here, only a broker confirms. With `dry_run=true` it sends nothing, reserves no key and answers 200 with, as the `preview`, whether TradersPost would accept the payload: `valid`, the `errors` (a code, a title and a description for each mistake), the `payload` as TradersPost reads it and, for a valid payload sent to a strategy, the `plan`: what would be sent, to which sides, and what the signal would do on each subscription of the strategy (the first 50): whether it would be sent by itself, what it does differently than asked (`messages`) or why it gets no trade. No order is planned, and positions and orders at the broker are not read, so a trade the real call rejects because of what the account holds (`position_already_open`) shows no reason in the preview. All of it is the `preview` of the answer. A payload with mistakes is still a 200 with `plan` null. `strategy_id` may be left out of a dry run only, to validate a payload alone (no `plan`); a field that does not fit the schema is a 422 as for the real call. It needs the same scopes as the real call. A broker without quotes needs a price in the signal to be planned (`price_required`).  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-pub async fn signals_submit(configuration: &configuration::Configuration, submit_signal_input: models::SubmitSignalInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SignalsSubmitPreviewed, Error<SignalsSubmitError>> {
+pub async fn submit_signal(configuration: &configuration::Configuration, submit_signal_input: models::SubmitSignalInput, idempotency_key: Option<&str>, dry_run: Option<bool>) -> Result<models::SignalsSubmitPreviewed, Error<SubmitSignalError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_submit_signal_input = submit_signal_input;
     let p_header_idempotency_key = idempotency_key;
@@ -299,7 +299,7 @@ pub async fn signals_submit(configuration: &configuration::Configuration, submit
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<SignalsSubmitError> = serde_json::from_str(&content).ok();
+        let entity: Option<SubmitSignalError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
