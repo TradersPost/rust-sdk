@@ -21,6 +21,8 @@
 //!
 //! Each of these ends the stream with that error as its last item, after which it yields `None`.
 //!
+//! [`Event::Reconnecting::attempt`](Event) counts from 1 since the last connection that stayed up: attempt 1 is the first reconnect.
+//!
 //! # Backpressure
 //!
 //! Events wait in a queue of [`StreamBuilder::queue_capacity`] (256 by default). When it is full the client stops reading the socket

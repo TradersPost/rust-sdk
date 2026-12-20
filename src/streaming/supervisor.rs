@@ -163,6 +163,7 @@ impl Supervisor {
             visible: true,
             counter: 0,
         };
+        // Counted from 0 for the back-off; the event says it from 1 (attempt 1 is the first reconnect).
         let mut attempt: u32 = 0;
 
         loop {
@@ -189,7 +190,7 @@ impl Supervisor {
 
             let delay = state.delay(attempt, wait);
 
-            if !state.emit(&mut cancel, Ok(Event::Reconnecting { attempt, delay, reason })).await {
+            if !state.emit(&mut cancel, Ok(Event::Reconnecting { attempt: attempt.saturating_add(1), delay, reason })).await {
                 return;
             }
 

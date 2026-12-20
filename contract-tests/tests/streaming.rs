@@ -324,7 +324,7 @@ async fn it_resubscribes_everything_on_a_new_session_after_a_reconnect() {
 
     first.close(1006);
     let (attempt, delay, _) = next_reconnecting(&mut stream).await;
-    assert_eq!((attempt, delay), (0, Duration::from_secs(1)));
+    assert_eq!((attempt, delay), (1, Duration::from_secs(1)), "attempt 1 is the first reconnect");
 
     let mut second = rig.peer().await;
     assert_eq!(second.request.ticket, "t2", "a new session, a new ticket");
@@ -470,15 +470,18 @@ async fn a_goodbye_of_access_removed_ends_the_stream() {
 async fn the_backoff_doubles_to_the_maximum_and_starts_again_after_a_stable_connection() {
     let mut rig = Rig::new();
     let mut stream = rig.builder(Endpoint::Market).backoff(Duration::from_secs(1), Duration::from_secs(8)).connect().unwrap();
-    let mut delays = Vec::new();
+    let (mut delays, mut attempts) = (Vec::new(), Vec::new());
 
     for _ in 0..6 {
         let peer = rig.peer().await;
         peer.close(1006);
-        delays.push(next_reconnecting(&mut stream).await.1.as_secs());
+        let (attempt, delay, _) = next_reconnecting(&mut stream).await;
+        attempts.push(attempt);
+        delays.push(delay.as_secs());
     }
 
     assert_eq!(delays, [1, 2, 4, 8, 8, 8]);
+    assert_eq!(attempts, [1, 2, 3, 4, 5, 6], "attempt 1 is the first reconnect");
 
     let peer = rig.peer().await;
     peer.hello();
@@ -486,7 +489,7 @@ async fn the_backoff_doubles_to_the_maximum_and_starts_again_after_a_stable_conn
     tokio::time::sleep(Duration::from_secs(45)).await;
     peer.activity();
     peer.close(1006);
-    assert_eq!(next_reconnecting(&mut stream).await.0, 0, "a connection that stayed up starts the back-off again");
+    assert_eq!(next_reconnecting(&mut stream).await.0, 1, "a connection that stayed up starts the back-off again, at attempt 1");
 }
 
 #[tokio::test(start_paused = true)]

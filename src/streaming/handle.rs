@@ -25,7 +25,7 @@ pub enum Event {
     /// The connection ended and the client will connect again after `delay`. The next [`Message::Hello`] says it is back, and the
     /// subscriptions are sent again by themselves.
     Reconnecting {
-        /// Which attempt this is since the last connection that stayed up, from 0.
+        /// Which attempt this is since the last connection that stayed up, from 1: attempt 1 is the first reconnect.
         attempt: u32,
         /// How long the client waits first.
         delay: Duration,
