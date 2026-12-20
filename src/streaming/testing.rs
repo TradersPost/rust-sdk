@@ -226,7 +226,7 @@ impl FakePeer {
     pub fn hello(&self) {
         self.send(&json!({
             "type": "hello", "ts": HELLO_TS, "protocol": "traderspost.stream.v1", "session_id": "ses_1", "expires_at": HELLO_EXPIRES,
-            "heartbeat_interval_ms": 25000, "limits": { "max_subscriptions": 25, "max_symbols": 100, "max_message_bytes": 16384 },
+            "heartbeat_interval_ms": 25000, "limits": { "max_connections": 2, "max_subscriptions": 25, "max_symbols": 100, "max_message_bytes": 16384 },
             "accounts": [{ "connection_account_id": "acc-1", "mode": "paper", "broker_slug": "alpaca", "platform_broker_slug": "alpaca", "channels": ["quotes", "orders", "positions"] }],
             "sources": []
         }));

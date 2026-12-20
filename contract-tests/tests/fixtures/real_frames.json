@@ -1,0 +1,1773 @@
+[
+ {
+  "type": "hello",
+  "protocol": "traderspost.stream.v1",
+  "session_id": "ses_495d59ab39404641b1c4",
+  "expires_at": "2026-12-20T13:18:37.178Z",
+  "heartbeat_interval_ms": 25000,
+  "limits": {
+   "max_connections": 2,
+   "max_subscriptions": 25,
+   "max_symbols": 100,
+   "max_message_bytes": 16384
+  },
+  "accounts": [
+   {
+    "connection_account_id": "1d28ff5d-be6b-376d-1536-5747321cc2a1",
+    "mode": "live",
+    "broker_slug": "publiccom",
+    "platform_broker_slug": "publiccom",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+    "mode": "live",
+    "broker_slug": "crypto-com",
+    "platform_broker_slug": "crypto-com",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "29d1b42d-0985-726d-b76d-d1b76a7c76a3",
+    "mode": "live",
+    "broker_slug": "kraken",
+    "platform_broker_slug": "kraken",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "2641b89d-5088-c441-2430-d03d8a38282f",
+    "mode": "live",
+    "broker_slug": "binance",
+    "platform_broker_slug": "binance",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "8c1986e3-7f5f-a40d-0c5d-fec6b5e47e9b",
+    "mode": "live",
+    "broker_slug": "tastytrade",
+    "platform_broker_slug": "tastytrade",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "64bc9920-936f-85a0-e261-380239c894f2",
+    "mode": "live",
+    "broker_slug": "tastytrade",
+    "platform_broker_slug": "tastytrade",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "a1d1d54a-b4a7-1d0a-87f0-d3871215f657",
+    "mode": "paper",
+    "broker_slug": "ibkr",
+    "platform_broker_slug": "ibkr",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "50c52ec6-ec10-edf1-ad22-3ebd1c9cc812",
+    "mode": "paper",
+    "broker_slug": "ts",
+    "platform_broker_slug": "ts",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "e317e49f-ae7e-0c1f-cc08-8e000f9956f8",
+    "mode": "paper",
+    "broker_slug": "ts",
+    "platform_broker_slug": "ts",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "010feeb1-b958-9165-f373-2add6ce104db",
+    "mode": "live",
+    "broker_slug": "robinhood",
+    "platform_broker_slug": "robinhood",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "d1a63868-d8c2-d6ec-79fe-680c3da2ee1d",
+    "mode": "live",
+    "broker_slug": "robinhood",
+    "platform_broker_slug": "robinhood",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "bae1fb9f-f72a-ce3e-4e13-c264fb14170d",
+    "mode": "live",
+    "broker_slug": "robinhood",
+    "platform_broker_slug": "robinhood",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "9156ba35-e306-7502-b344-ee9db456ced8",
+    "mode": "live",
+    "broker_slug": "robinhood",
+    "platform_broker_slug": "robinhood",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "2d6af52b-c650-2d9e-f6af-b24b9820d619",
+    "mode": "live",
+    "broker_slug": "alpaca",
+    "platform_broker_slug": "alpaca",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+    "mode": "paper",
+    "broker_slug": "alpaca",
+    "platform_broker_slug": "alpaca",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "7970b8b9-f34d-9917-4c03-942578bb9f55",
+    "mode": "live",
+    "broker_slug": "tradovate",
+    "platform_broker_slug": "tradovate",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "ccb288dd-c216-52da-89e4-d1284b9891fc",
+    "mode": "live",
+    "broker_slug": "tradovate",
+    "platform_broker_slug": "tradovate",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "63371b45-2001-8027-33f2-450b8abc06d7",
+    "mode": "paper",
+    "broker_slug": "tradovate",
+    "platform_broker_slug": "tradovate",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "f2d0e939-0e46-7b2e-83aa-0dd370ab1469",
+    "mode": "paper",
+    "broker_slug": "topstep",
+    "platform_broker_slug": "projectx",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "54a724ee-0fd2-f142-5331-6322ef55407a",
+    "mode": "live",
+    "broker_slug": "tradier",
+    "platform_broker_slug": "tradier",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "edcd195a-2684-8f31-7407-73aaabc0a168",
+    "mode": "live",
+    "broker_slug": "coinbase",
+    "platform_broker_slug": "coinbase",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "92ede2dc-c26c-12de-ac6c-92117f7edf38",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "b4636ce7-a7bf-c4b4-a87e-92e7207f5f71",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "1d10fd8f-c31c-f10a-faed-55869f969941",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   },
+   {
+    "connection_account_id": "93104f5d-de07-d691-56a5-587cf3011cf3",
+    "mode": "live",
+    "broker_slug": "clear-street",
+    "platform_broker_slug": "clear-street",
+    "channels": [
+     "orders",
+     "positions"
+    ]
+   }
+  ],
+  "sources": [],
+  "ts": "2026-12-20T13:03:37.178Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "hello",
+  "protocol": "traderspost.stream.v1",
+  "session_id": "ses_dabd51657ccc3bcb8dc8",
+  "expires_at": "2026-12-20T13:18:37.178Z",
+  "heartbeat_interval_ms": 25000,
+  "limits": {
+   "max_connections": 2,
+   "max_subscriptions": 25,
+   "max_symbols": 100,
+   "max_message_bytes": 16384
+  },
+  "accounts": [
+   {
+    "connection_account_id": "1d28ff5d-be6b-376d-1536-5747321cc2a1",
+    "mode": "live",
+    "broker_slug": "publiccom",
+    "platform_broker_slug": "publiccom",
+    "channels": []
+   },
+   {
+    "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+    "mode": "live",
+    "broker_slug": "crypto-com",
+    "platform_broker_slug": "crypto-com",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "29d1b42d-0985-726d-b76d-d1b76a7c76a3",
+    "mode": "live",
+    "broker_slug": "kraken",
+    "platform_broker_slug": "kraken",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "2641b89d-5088-c441-2430-d03d8a38282f",
+    "mode": "live",
+    "broker_slug": "binance",
+    "platform_broker_slug": "binance",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "8c1986e3-7f5f-a40d-0c5d-fec6b5e47e9b",
+    "mode": "live",
+    "broker_slug": "tastytrade",
+    "platform_broker_slug": "tastytrade",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "64bc9920-936f-85a0-e261-380239c894f2",
+    "mode": "live",
+    "broker_slug": "tastytrade",
+    "platform_broker_slug": "tastytrade",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "a1d1d54a-b4a7-1d0a-87f0-d3871215f657",
+    "mode": "paper",
+    "broker_slug": "ibkr",
+    "platform_broker_slug": "ibkr",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "50c52ec6-ec10-edf1-ad22-3ebd1c9cc812",
+    "mode": "paper",
+    "broker_slug": "ts",
+    "platform_broker_slug": "ts",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "e317e49f-ae7e-0c1f-cc08-8e000f9956f8",
+    "mode": "paper",
+    "broker_slug": "ts",
+    "platform_broker_slug": "ts",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "010feeb1-b958-9165-f373-2add6ce104db",
+    "mode": "live",
+    "broker_slug": "robinhood",
+    "platform_broker_slug": "robinhood",
+    "channels": []
+   },
+   {
+    "connection_account_id": "d1a63868-d8c2-d6ec-79fe-680c3da2ee1d",
+    "mode": "live",
+    "broker_slug": "robinhood",
+    "platform_broker_slug": "robinhood",
+    "channels": []
+   },
+   {
+    "connection_account_id": "bae1fb9f-f72a-ce3e-4e13-c264fb14170d",
+    "mode": "live",
+    "broker_slug": "robinhood",
+    "platform_broker_slug": "robinhood",
+    "channels": []
+   },
+   {
+    "connection_account_id": "9156ba35-e306-7502-b344-ee9db456ced8",
+    "mode": "live",
+    "broker_slug": "robinhood",
+    "platform_broker_slug": "robinhood",
+    "channels": []
+   },
+   {
+    "connection_account_id": "2d6af52b-c650-2d9e-f6af-b24b9820d619",
+    "mode": "live",
+    "broker_slug": "alpaca",
+    "platform_broker_slug": "alpaca",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+    "mode": "paper",
+    "broker_slug": "alpaca",
+    "platform_broker_slug": "alpaca",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "7970b8b9-f34d-9917-4c03-942578bb9f55",
+    "mode": "live",
+    "broker_slug": "tradovate",
+    "platform_broker_slug": "tradovate",
+    "channels": []
+   },
+   {
+    "connection_account_id": "ccb288dd-c216-52da-89e4-d1284b9891fc",
+    "mode": "live",
+    "broker_slug": "tradovate",
+    "platform_broker_slug": "tradovate",
+    "channels": []
+   },
+   {
+    "connection_account_id": "63371b45-2001-8027-33f2-450b8abc06d7",
+    "mode": "paper",
+    "broker_slug": "tradovate",
+    "platform_broker_slug": "tradovate",
+    "channels": []
+   },
+   {
+    "connection_account_id": "f2d0e939-0e46-7b2e-83aa-0dd370ab1469",
+    "mode": "paper",
+    "broker_slug": "topstep",
+    "platform_broker_slug": "projectx",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "54a724ee-0fd2-f142-5331-6322ef55407a",
+    "mode": "live",
+    "broker_slug": "tradier",
+    "platform_broker_slug": "tradier",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "edcd195a-2684-8f31-7407-73aaabc0a168",
+    "mode": "live",
+    "broker_slug": "coinbase",
+    "platform_broker_slug": "coinbase",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "92ede2dc-c26c-12de-ac6c-92117f7edf38",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "b4636ce7-a7bf-c4b4-a87e-92e7207f5f71",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "1d10fd8f-c31c-f10a-faed-55869f969941",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "channels": [
+     "quotes"
+    ]
+   },
+   {
+    "connection_account_id": "93104f5d-de07-d691-56a5-587cf3011cf3",
+    "mode": "live",
+    "broker_slug": "clear-street",
+    "platform_broker_slug": "clear-street",
+    "channels": []
+   }
+  ],
+  "sources": [
+   {
+    "source": "traderspost",
+    "channels": [
+     "quotes"
+    ]
+   }
+  ],
+  "ts": "2026-12-20T13:03:37.178Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "subscribed",
+  "id": "s1",
+  "subscription_id": "sub_1",
+  "channels": [
+   "orders",
+   "positions"
+  ],
+  "accounts": [
+   {
+    "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+    "mode": "paper",
+    "broker_slug": "alpaca",
+    "platform_broker_slug": "alpaca",
+    "state": "active"
+   }
+  ],
+  "sources": [],
+  "ts": "2026-12-20T13:03:37.180Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "subscribed",
+  "id": "s1",
+  "subscription_id": "sub_1",
+  "channels": [
+   "quotes"
+  ],
+  "accounts": [
+   {
+    "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+    "mode": "live",
+    "broker_slug": "crypto-com",
+    "platform_broker_slug": "crypto-com",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "29d1b42d-0985-726d-b76d-d1b76a7c76a3",
+    "mode": "live",
+    "broker_slug": "kraken",
+    "platform_broker_slug": "kraken",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "2641b89d-5088-c441-2430-d03d8a38282f",
+    "mode": "live",
+    "broker_slug": "binance",
+    "platform_broker_slug": "binance",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "8c1986e3-7f5f-a40d-0c5d-fec6b5e47e9b",
+    "mode": "live",
+    "broker_slug": "tastytrade",
+    "platform_broker_slug": "tastytrade",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "64bc9920-936f-85a0-e261-380239c894f2",
+    "mode": "live",
+    "broker_slug": "tastytrade",
+    "platform_broker_slug": "tastytrade",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "a1d1d54a-b4a7-1d0a-87f0-d3871215f657",
+    "mode": "paper",
+    "broker_slug": "ibkr",
+    "platform_broker_slug": "ibkr",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "50c52ec6-ec10-edf1-ad22-3ebd1c9cc812",
+    "mode": "paper",
+    "broker_slug": "ts",
+    "platform_broker_slug": "ts",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "e317e49f-ae7e-0c1f-cc08-8e000f9956f8",
+    "mode": "paper",
+    "broker_slug": "ts",
+    "platform_broker_slug": "ts",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "2d6af52b-c650-2d9e-f6af-b24b9820d619",
+    "mode": "live",
+    "broker_slug": "alpaca",
+    "platform_broker_slug": "alpaca",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+    "mode": "paper",
+    "broker_slug": "alpaca",
+    "platform_broker_slug": "alpaca",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "f2d0e939-0e46-7b2e-83aa-0dd370ab1469",
+    "mode": "paper",
+    "broker_slug": "topstep",
+    "platform_broker_slug": "projectx",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "54a724ee-0fd2-f142-5331-6322ef55407a",
+    "mode": "live",
+    "broker_slug": "tradier",
+    "platform_broker_slug": "tradier",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "edcd195a-2684-8f31-7407-73aaabc0a168",
+    "mode": "live",
+    "broker_slug": "coinbase",
+    "platform_broker_slug": "coinbase",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "92ede2dc-c26c-12de-ac6c-92117f7edf38",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "b4636ce7-a7bf-c4b4-a87e-92e7207f5f71",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "state": "active"
+   },
+   {
+    "connection_account_id": "1d10fd8f-c31c-f10a-faed-55869f969941",
+    "mode": "live",
+    "broker_slug": "oanda",
+    "platform_broker_slug": "oanda",
+    "state": "active"
+   }
+  ],
+  "sources": [],
+  "min_interval_ms": 1000,
+  "ts": "2026-12-20T13:03:37.180Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "snapshot",
+  "subscription_id": "sub_1",
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 1,
+  "as_of": "2026-12-20T13:03:37.398Z",
+  "reason": "subscribe",
+  "part": 1,
+  "parts": 1,
+  "data": [
+   {
+    "id": "63612e38-8c92-98a6-6934-696fb102b6a7",
+    "symbol": "BTC-USD",
+    "asset_class": "crypto",
+    "side": "buy",
+    "instruction": "buy",
+    "type": "limit",
+    "status": "new",
+    "quantity": "0.001",
+    "filled_quantity": "0",
+    "notional": null,
+    "estimated_quantity": null,
+    "limit_price": "46472.3",
+    "stop_price": null,
+    "trail_type": null,
+    "trail_price": null,
+    "trail_percent": null,
+    "time_in_force": "gtc",
+    "good_until_date": null,
+    "extended_hours": false,
+    "client_order_id": "d8ca253c-8e9e-5221-9c40-ade3ed1d039a",
+    "order_class": "simple",
+    "option_type": null,
+    "expiration_date": null,
+    "average_fill_price": null,
+    "fees": null,
+    "fee_currency": null,
+    "reject_reason": null,
+    "parent_order_id": null,
+    "replaces": "80aef2b5-e72f-90d7-b183-ba1caf52c4ae",
+    "replaced_by": null,
+    "created_at": "2026-12-20T13:02:29.162Z",
+    "submitted_at": "2026-12-20T13:02:29.215Z",
+    "filled_at": null,
+    "expired_at": null,
+    "canceled_at": null,
+    "failed_at": null,
+    "replaced_at": null,
+    "legs": []
+   }
+  ],
+  "ts": "2026-12-20T13:03:37.398Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "snapshot",
+  "subscription_id": "sub_1",
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "positions",
+  "seq": 1,
+  "as_of": "2026-12-20T13:03:37.398Z",
+  "reason": "subscribe",
+  "part": 1,
+  "parts": 1,
+  "data": [
+   {
+    "symbol": "BTC-USD",
+    "asset_class": "crypto",
+    "side": "long",
+    "quantity": "0.001995",
+    "average_entry_price": "46533.561",
+    "unrealized_pl": "-0.021268",
+    "market_value": "92.813186"
+   }
+  ],
+  "ts": "2026-12-20T13:03:37.398Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46523.05",
+   "ask": "46523.06",
+   "last": "46527",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:38.060Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:38.175Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 2,
+  "event": "created",
+  "data": {
+   "id": "2ad8c17f-77b2-fae2-9fd6-8c1110e27625",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "pending_new",
+   "quantity": "0.001",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "40000",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "92736040-3ca9-b639-ddeb-3b90321847d3",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:40.393Z",
+   "submitted_at": "2026-12-20T13:03:40.393Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:40.232Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 3,
+  "event": "updated",
+  "data": {
+   "id": "2ad8c17f-77b2-fae2-9fd6-8c1110e27625",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "new",
+   "quantity": "0.001",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "40000",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "92736040-3ca9-b639-ddeb-3b90321847d3",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:40.393Z",
+   "submitted_at": "2026-12-20T13:03:40.393Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:40.249Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46522.11",
+   "ask": "46522.12",
+   "last": "46527",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:40.475Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:40.590Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 4,
+  "event": "updated",
+  "data": {
+   "id": "2ad8c17f-77b2-fae2-9fd6-8c1110e27625",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "pending_replace",
+   "quantity": "0.001",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "40000",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "92736040-3ca9-b639-ddeb-3b90321847d3",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": "9b0788ee-0923-2039-0b5b-a2d619551167",
+   "created_at": "2026-12-20T13:03:40.393Z",
+   "submitted_at": "2026-12-20T13:03:40.393Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:42.852Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 5,
+  "event": "created",
+  "data": {
+   "id": "9b0788ee-0923-2039-0b5b-a2d619551167",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "accepted",
+   "quantity": "0.001",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "40001",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "cf76c5d4-f659-f300-5cf7-55cfd0e92f72",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": "2ad8c17f-77b2-fae2-9fd6-8c1110e27625",
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:42.998Z",
+   "submitted_at": "2026-12-20T13:03:43.015Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:42.855Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 6,
+  "event": "replaced",
+  "data": {
+   "id": "2ad8c17f-77b2-fae2-9fd6-8c1110e27625",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "replaced",
+   "quantity": "0.001",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "40000",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "92736040-3ca9-b639-ddeb-3b90321847d3",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": "9b0788ee-0923-2039-0b5b-a2d619551167",
+   "created_at": "2026-12-20T13:03:40.393Z",
+   "submitted_at": "2026-12-20T13:03:40.393Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": "2026-12-20T13:03:43.016Z",
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:42.898Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46524.83",
+   "ask": "46524.84",
+   "last": "46522.12",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:42.887Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:43.000Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46526.16",
+   "ask": "46526.17",
+   "last": "46524.84",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:45.000Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:45.117Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 7,
+  "event": "canceled",
+  "data": {
+   "id": "9b0788ee-0923-2039-0b5b-a2d619551167",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "canceled",
+   "quantity": "0.001",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "40001",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "cf76c5d4-f659-f300-5cf7-55cfd0e92f72",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": "2ad8c17f-77b2-fae2-9fd6-8c1110e27625",
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:42.998Z",
+   "submitted_at": "2026-12-20T13:03:43.015Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": "2026-12-20T13:03:45.616Z",
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:45.500Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46532.7",
+   "ask": "46532.71",
+   "last": "46529.09",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:45.903Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:46.117Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46535.61",
+   "ask": "46535.62",
+   "last": "46533.65",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:46.807Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:47.117Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46545.47",
+   "ask": "46545.48",
+   "last": "46545.49",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:47.712Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:48.119Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 8,
+  "event": "created",
+  "data": {
+   "id": "672cb683-33b0-617c-31ac-02760c0aab4c",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "pending_new",
+   "quantity": "0.001",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "47007.2",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "0e1f389c-458c-a211-b7f0-f7a01823ec58",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:48.289Z",
+   "submitted_at": "2026-12-20T13:03:48.289Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:48.129Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 9,
+  "event": "updated",
+  "data": {
+   "id": "672cb683-33b0-617c-31ac-02760c0aab4c",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "new",
+   "quantity": "0.001",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "47007.2",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "0e1f389c-458c-a211-b7f0-f7a01823ec58",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:48.289Z",
+   "submitted_at": "2026-12-20T13:03:48.289Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:48.150Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 10,
+  "event": "filled",
+  "data": {
+   "id": "672cb683-33b0-617c-31ac-02760c0aab4c",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "buy",
+   "instruction": "buy",
+   "type": "limit",
+   "status": "filled",
+   "quantity": "0.001",
+   "filled_quantity": "0.001",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": "47007.2",
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "0e1f389c-458c-a211-b7f0-f7a01823ec58",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": "46548",
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:48.289Z",
+   "submitted_at": "2026-12-20T13:03:48.289Z",
+   "filled_at": "2026-12-20T13:03:48.292Z",
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "fill": {
+   "execution_id": "027390b4-2378-e6fd-1846-b97b8f88d819",
+   "quantity": "0.001",
+   "price": "46548"
+  },
+  "ts": "2026-12-20T13:03:48.150Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "position",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "positions",
+  "seq": 2,
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "long",
+   "quantity": "0.0029925",
+   "closed": false,
+   "average_entry_price": null
+  },
+  "ts": "2026-12-20T13:03:48.150Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46546.15",
+   "ask": "46546.16",
+   "last": "46545.48",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:48.919Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:49.119Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 11,
+  "event": "created",
+  "data": {
+   "id": "cc6bf824-d62a-bb32-df0b-d45e190e2c54",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "sell",
+   "instruction": "sell",
+   "type": "market",
+   "status": "pending_new",
+   "quantity": "0.0029925",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": null,
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "778ad629-c165-b465-47bc-ae41c4ce4961",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:51.881Z",
+   "submitted_at": "2026-12-20T13:03:51.881Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:51.717Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 12,
+  "event": "updated",
+  "data": {
+   "id": "cc6bf824-d62a-bb32-df0b-d45e190e2c54",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "sell",
+   "instruction": "sell",
+   "type": "market",
+   "status": "new",
+   "quantity": "0.0029925",
+   "filled_quantity": "0",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": null,
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "778ad629-c165-b465-47bc-ae41c4ce4961",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": null,
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:51.881Z",
+   "submitted_at": "2026-12-20T13:03:51.881Z",
+   "filled_at": null,
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "ts": "2026-12-20T13:03:51.750Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "order",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "orders",
+  "seq": 13,
+  "event": "filled",
+  "data": {
+   "id": "cc6bf824-d62a-bb32-df0b-d45e190e2c54",
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "sell",
+   "instruction": "sell",
+   "type": "market",
+   "status": "filled",
+   "quantity": "0.0029925",
+   "filled_quantity": "0.0029925",
+   "notional": null,
+   "estimated_quantity": null,
+   "limit_price": null,
+   "stop_price": null,
+   "trail_type": null,
+   "trail_price": null,
+   "trail_percent": null,
+   "time_in_force": "gtc",
+   "good_until_date": null,
+   "extended_hours": false,
+   "client_order_id": "778ad629-c165-b465-47bc-ae41c4ce4961",
+   "order_class": "simple",
+   "option_type": null,
+   "expiration_date": null,
+   "average_fill_price": "46509.6",
+   "fees": null,
+   "fee_currency": null,
+   "reject_reason": null,
+   "parent_order_id": null,
+   "replaces": null,
+   "replaced_by": null,
+   "created_at": "2026-12-20T13:03:51.881Z",
+   "submitted_at": "2026-12-20T13:03:51.881Z",
+   "filled_at": "2026-12-20T13:03:51.883Z",
+   "expired_at": null,
+   "canceled_at": null,
+   "failed_at": null,
+   "replaced_at": null,
+   "legs": []
+  },
+  "fill": {
+   "execution_id": "05a2ab31-0cd0-2a77-e867-b81c53cae38f",
+   "quantity": "0.0029925",
+   "price": "46509.6"
+  },
+  "ts": "2026-12-20T13:03:51.752Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "position",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "connection_account_id": "f921933d-5eb7-2aeb-664b-a8b0182d1c50",
+  "mode": "paper",
+  "broker_slug": "alpaca",
+  "platform_broker_slug": "alpaca",
+  "stream": "positions",
+  "seq": 3,
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "side": "long",
+   "quantity": "0",
+   "closed": true,
+   "average_entry_price": null
+  },
+  "ts": "2026-12-20T13:03:51.752Z",
+  "endpoint": "trading"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46550.31",
+   "ask": "46550.32",
+   "last": "46564.5",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:52.236Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:52.354Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46550.31",
+   "ask": "46550.32",
+   "last": "46550.32",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:54.348Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:54.466Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46549.84",
+   "ask": "46550.32",
+   "last": "46550.31",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:58.572Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:58.686Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46545",
+   "ask": "46545.01",
+   "last": "46550.31",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:03:59.479Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:03:59.686Z",
+  "endpoint": "market"
+ },
+ {
+  "type": "quote",
+  "subscriptions": [
+   "sub_1"
+  ],
+  "source": {
+   "connection_account_id": "87523efa-9268-f65e-32eb-7ae41931ff4c",
+   "mode": "live",
+   "broker_slug": "crypto-com",
+   "platform_broker_slug": "crypto-com"
+  },
+  "data": {
+   "symbol": "BTC-USD",
+   "asset_class": "crypto",
+   "bid": "46543.12",
+   "ask": "46543.13",
+   "last": "46544.06",
+   "mark": null,
+   "quoted_at": "2026-12-20T13:04:00.383Z",
+   "status": "realtime",
+   "source": "Crypto.com"
+  },
+  "ts": "2026-12-20T13:04:00.687Z",
+  "endpoint": "market"
+ }
+]
