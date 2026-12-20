@@ -123,6 +123,68 @@ for strategy in &preview.would_change {
 let enabled = client.strategies().enable("strategy-id").send().await?;
 ```
 
+## Streaming
+
+Real-time quotes, orders and positions need the `streaming` cargo feature, which adds the WebSocket library (`tokio-tungstenite`) and nothing else:
+
+```toml
+[dependencies]
+traderspost = { git = "https://github.com/TradersPost/traderspost-rust", features = ["streaming"] }
+```
+
+`client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions (the two endpoints of the [streaming API](public-api-streaming.md)). Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`). The token needs the `stream:market` or `stream:trading` scope.
+
+```rust
+use traderspost::streaming::{Endpoint, Event, Message, Subscription};
+use traderspost::Client;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let client = Client::builder().build()?;
+
+    // One stream for each endpoint: quotes on the market endpoint, orders and positions on the trading endpoint.
+    let mut quotes = client.stream(Endpoint::Market).subscribe(Subscription::quotes(["AAPL", "MSFT"]).min_interval_ms(250)).connect()?;
+    let mut trading = client.stream(Endpoint::Trading).subscribe(Subscription::orders_and_positions()).connect()?;
+
+    loop {
+        tokio::select! {
+            Some(event) = quotes.next() => match event? {
+                Event::Message(Message::Quote(quote)) => println!("{} {}", quote.data.symbol, quote.data.last.as_deref().unwrap_or("-")),
+                Event::Reconnecting { reason, .. } => eprintln!("quotes: reconnecting: {reason}"),
+                _ => {}
+            },
+            Some(event) = trading.next() => match event? {
+                Event::Message(Message::Order(order)) => println!("order {} {}", order.data.symbol, order.data.status),
+                Event::Message(Message::Position(position)) => println!("position {} {}", position.data.symbol, position.data.quantity),
+                Event::Reconnecting { reason, .. } => eprintln!("trading: reconnecting: {reason}"),
+                _ => {}
+            },
+            else => break,
+        }
+    }
+
+    quotes.close().await;
+    trading.close().await;
+
+    Ok(())
+}
+```
+
+An `Event` is a `Message` of the server (`Quote`, `Order`, `Position`, `Snapshot`, `AccountStatus`, `Hello`, `Goodbye`, ...) or a note that the client is reconnecting. Decimals are strings, as everywhere. `Message` and every enum in it are `#[non_exhaustive]`: keep a `_` arm. A message type this version does not know, or cannot read, is `Message::Unrecognized(json)` with the JSON as it came, so a new server message never stops a stream, and an unknown enum value is `Unrecognized(raw)`.
+
+The client does the work of staying connected, so your loop only reads:
+
+- **A new session for every connection**, because a ticket works once; the ticket goes in the `Authorization` header with the subprotocol `traderspost.v1`, and is never in a log line or an error message.
+- **It subscribes after `hello`, and again after every reconnect.** Add and drop subscriptions of a running stream with `stream.control()` (`subscribe`, `unsubscribe`, `modify_symbols`, `resync`, `set_visible`); the control can be cloned and sent to other tasks.
+- **It notices a dead connection**: a JSON `ping` every 20 seconds, and 60 seconds with nothing received reconnect.
+- **It renews the session** three minutes before it ends (`reauthorize` with a new session's ticket), without dropping the stream.
+- **It reconnects with a back-off**: 1 second doubling to 30 seconds, plus up to a second of jitter, starting again after a connection that stayed up 30 seconds. It waits what `goodbye.reconnect_after_ms` (plus jitter) or the `Retry-After` of a refused handshake say. Closing the stream ends the wait at once.
+- **It stops** where retrying cannot help, with the reason as the last item of the stream: `StreamError::AccessRemoved` (`4403`), `Protocol` (`4400`), `Idle` (`4410`), and `Session` or `Handshake` for a token that cannot open a session. `StreamError::Replaced` (`4409`, a newer connection took over) is not reconnected unless you set `reconnect_on_replaced(true)`, because two programs that both reconnect would replace each other forever.
+
+Events wait in a queue of 256 (`queue_capacity(..)`). When it is full the client stops reading the socket until you read: nothing is dropped, and a consumer that stays behind is handled by the server, which then sends only the latest quote of each symbol and finally closes the socket (`4509`), after which the client reconnects and the snapshots bring you up to date. `stream.close().await` stops the stream and waits for the socket to close; it can be called twice, and dropping the stream does the same without waiting. Neither leaves a task or a socket behind.
+
+To test code that reads a stream, replace the network and the session: `connector(..)` takes a `Connector` that opens fake sockets, `session_source(..)` a `SessionSource` that answers tickets, `jitter(..)` fixes the jitter, and `tokio::time::pause()` (the `test-util` feature of Tokio) runs a minute of silence or an hour of back-off in no time.
+
 ## Errors
 
 Every call answers `Result<T, traderspost::Error>`, one type for the whole client:

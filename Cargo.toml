@@ -28,8 +28,15 @@ httpdate = "^1"
 tokio = { version = "^1", default-features = false, features = ["time", "rt"] }
 bytes = "^1"
 futures-util = { version = "^0.3", default-features = false, features = ["std"] }
+tokio-tungstenite = { version = "0.30", optional = true, default-features = false, features = ["connect"] }
 
 [features]
 default = ["native-tls"]
-native-tls = ["reqwest/native-tls"]
-rustls = ["reqwest/rustls"]
+native-tls = ["reqwest/native-tls", "tokio-tungstenite?/native-tls"]
+rustls = ["reqwest/rustls", "tokio-tungstenite?/rustls-tls-native-roots"]
+# Real-time quotes, orders and positions over WebSocket: `traderspost::streaming`.
+streaming = ["dep:tokio-tungstenite", "tokio/sync", "tokio/macros", "tokio/net"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

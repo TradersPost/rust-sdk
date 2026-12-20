@@ -3,6 +3,7 @@
 //! The `models` are what the API takes and answers. `apis` is the code OpenAPI Generator writes, kept private; `client` is written by
 //! `bin/dev sdk:generate`.
 #![allow(rustdoc::bare_urls)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 #[allow(unused_imports, dead_code, clippy::all)]
 mod apis;
@@ -15,6 +16,9 @@ mod error;
 pub mod models;
 mod pager;
 mod response;
+#[cfg(feature = "streaming")]
+#[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
+pub mod streaming;
 mod transport;
 
 pub use builder::{ClientBuilder, DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT};
