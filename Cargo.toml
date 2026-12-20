@@ -1,0 +1,47 @@
+[package]
+name = "traderspost"
+version = "0.1.0"
+authors = ["support@traderspost.io"]
+description = "Rust client for the TradersPost API"
+license = "Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/TradersPost/traderspost-rust"
+keywords = ["traderspost", "trading", "api", "client"]
+categories = ["api-bindings"]
+edition = "2021"
+rust-version = "1.89"
+resolver = "3"
+exclude = ["/contract", "/contract-tests", "/examples", "/.github"]
+
+[dependencies]
+serde = { version = "^1.0", features = ["derive"] }
+serde_with = { version = "^3.8", default-features = false, features = ["base64", "std", "macros"] }
+serde_json = "^1.0"
+url = "^2.5"
+uuid = { version = "^1.8", features = ["serde", "v4"] }
+percent-encoding = "^2.3"
+reqwest = { version = "^0.13", default-features = false, features = ["json", "multipart", "query", "form"] }
+reqwest-middleware = { version = "^0.5", features = ["json", "multipart", "query", "form"] }
+async-trait = "^0.1"
+http = "^1"
+httpdate = "^1"
+tokio = { version = "^1", default-features = false, features = ["time", "rt"] }
+bytes = "^1"
+futures-util = { version = "^0.3", default-features = false, features = ["std"] }
+tokio-tungstenite = { version = "0.30", optional = true, default-features = false, features = ["connect"] }
+
+[features]
+default = ["native-tls"]
+native-tls = ["reqwest/native-tls", "tokio-tungstenite?/native-tls"]
+rustls = ["reqwest/rustls", "tokio-tungstenite?/rustls-tls-native-roots"]
+# Real-time quotes, orders and positions over WebSocket: `traderspost::streaming`.
+streaming = ["dep:tokio-tungstenite", "tokio/sync", "tokio/macros", "tokio/net"]
+# A fake gateway to test code that reads a stream with no network: `traderspost::streaming::testing`.
+testing = ["streaming"]
+
+[dev-dependencies]
+tokio = { version = "^1", features = ["macros", "rt", "sync", "test-util"] }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

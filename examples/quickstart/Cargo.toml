@@ -1,0 +1,15 @@
+# The README quick start, compiled by CI against the generated crate (cargo build only, it is never run). A crate of its own: a
+# nested Cargo.toml is left out of `cargo package` of the root crate.
+[package]
+name = "traderspost-quickstart"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.89"
+resolver = "3"
+publish = false
+
+[dependencies]
+traderspost = { path = "../.." }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[workspace]
