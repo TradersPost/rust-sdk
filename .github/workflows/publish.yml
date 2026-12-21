@@ -41,8 +41,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: The tag is the version of the crate
         run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)" = "$TAG"
-      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      # A version that is already on crates.io (the first one is published by hand, and a failed run is run again) is skipped, not an error.
+      - name: Is the version already on crates.io
+        id: published
+        run: |
+          name="$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          if curl -fsS -A "traderspost-publish (https://github.com/${GITHUB_REPOSITORY})" -o /dev/null "https://crates.io/api/v1/crates/${name}/${version}"; then
+            echo "${name} ${version} is already on crates.io"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.published.outputs.exists != 'true'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth
-      - run: cargo publish
+      - if: steps.published.outputs.exists != 'true'
+        run: cargo publish
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

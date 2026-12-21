@@ -1,6 +1,6 @@
 [package]
 name = "traderspost"
-version = "0.2.0"
+version = "0.3.0"
 authors = ["support@traderspost.io"]
 description = "The TradersPost API client for Rust."
 license = "Apache-2.0"
