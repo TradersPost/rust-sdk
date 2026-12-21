@@ -8,7 +8,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 | Package | crate `traderspost` (`use traderspost::Client;`) |
 | Requires | Rust 1.89 or newer |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
-| Status | **Preview.** Version 0.2.0 is published to crates.io. |
+| Status | **Preview.** Version 0.3.0 is published to crates.io. |
 
 ## Install
 
