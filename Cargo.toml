@@ -2,10 +2,10 @@
 name = "traderspost"
 version = "0.2.0"
 authors = ["support@traderspost.io"]
-description = "Rust client for the TradersPost API"
+description = "The TradersPost API client for Rust."
 license = "Apache-2.0"
 readme = "README.md"
-repository = "https://github.com/TradersPost/traderspost-rust"
+repository = "https://github.com/TradersPost/traderspost-rust-sdk"
 keywords = ["traderspost", "trading", "api", "client"]
 categories = ["api-bindings"]
 edition = "2021"

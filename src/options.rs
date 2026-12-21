@@ -9,7 +9,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use crate::Error;
 
 /// The headers the SDK owns: a call cannot set them with [`CallOptions::header`].
-const OWNED_HEADERS: [&str; 4] = ["authorization", "content-type", "accept", "idempotency-key"];
+const OWNED_HEADERS: [&str; 5] = ["authorization", "content-type", "accept", "user-agent", "idempotency-key"];
 
 /// What came back for a call: given to [`CallOptions::on_response`] for the final answer, a success or an error answer.
 #[derive(Clone, Debug)]
@@ -64,14 +64,15 @@ impl CallOptions {
     }
 
     /// The `Idempotency-Key` of a write, instead of the one the SDK makes (the `.idempotency_key(..)` of a request, when it has one,
-    /// wins). A read has no key: this is ignored there. The options of a call hold one key: make the options of each write.
+    /// wins). A read has no key: naming one on a read, or on a preview (a dry run changes nothing), fails the call with
+    /// [`Error::InvalidArgument`] before anything is sent. The options of a call hold one key: make the options of each write.
     pub fn idempotency_key(mut self, key: impl Into<String>) -> Self {
         self.idempotency_key = Some(key.into());
         self
     }
 
-    /// Adds a request header (a trace id, for instance). It never replaces `Authorization`, `Content-Type`, `Accept` or
-    /// `Idempotency-Key` (use [`CallOptions::idempotency_key`]): naming one, or a name or value that is not valid, fails the call with
+    /// Adds a request header (a trace id, for instance). It never replaces `Authorization`, `Content-Type`, `Accept`, `User-Agent` (add to it with
+    /// [`ClientBuilder::user_agent_suffix`](crate::ClientBuilder::user_agent_suffix)) or `Idempotency-Key` (use [`CallOptions::idempotency_key`]): naming one, or a name or value that is not valid, fails the call with
     /// [`Error::InvalidArgument`] before anything is sent.
     pub fn header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.headers.push((name.into(), value.into()));
@@ -85,22 +86,20 @@ impl CallOptions {
         self
     }
 
-    pub(crate) fn timeout_value(&self) -> Option<Duration> {
-        self.timeout
-    }
+    /// The options as the transport reads them, with the headers checked and built once; `None` when no option is set, so the
+    /// common call carries nothing.
+    pub(crate) fn prepare(&self) -> Result<Option<Prepared>, Error> {
+        let headers = self.header_map()?;
 
-    pub(crate) fn key(&self) -> Option<&str> {
-        self.idempotency_key.as_deref()
-    }
-
-    pub(crate) fn notify(&self, info: &ResponseInfo) {
-        if let Some(callback) = &self.on_response {
-            callback(info);
+        if self.timeout.is_none() && self.idempotency_key.is_none() && headers.is_empty() && self.on_response.is_none() {
+            return Ok(None);
         }
+
+        Ok(Some(Prepared { timeout: self.timeout, key: self.idempotency_key.clone(), headers, on_response: self.on_response.clone() }))
     }
 
     /// The extra headers, checked.
-    pub(crate) fn header_map(&self) -> Result<HeaderMap, Error> {
+    fn header_map(&self) -> Result<HeaderMap, Error> {
         let mut map = HeaderMap::new();
 
         for (name, value) in &self.headers {
@@ -115,6 +114,27 @@ impl CallOptions {
         }
 
         Ok(map)
+    }
+}
+
+/// The options of the call being made, read by the transport for each request of it (a pager makes one per page).
+pub(crate) struct Prepared {
+    pub(crate) timeout: Option<Duration>,
+    pub(crate) key: Option<String>,
+    pub(crate) headers: HeaderMap,
+    on_response: Option<OnResponse>,
+}
+
+impl Prepared {
+    /// Whether a callback wants the final answer: the headers are copied for it only then.
+    pub(crate) fn wants_response(&self) -> bool {
+        self.on_response.is_some()
+    }
+
+    pub(crate) fn notify(&self, info: &ResponseInfo) {
+        if let Some(callback) = &self.on_response {
+            callback(info);
+        }
     }
 }
 

@@ -563,6 +563,28 @@ async fn the_backoff_doubles_to_the_maximum_and_starts_again_after_a_stable_conn
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_reconnect_waits_at_least_one_second_whatever_the_settings_and_the_server_say() {
+    // A back-off set to nothing, a clean close, a goodbye of 0 ms and a refused handshake with `Retry-After: 0`: never under one second.
+    let mut rig = Rig::new();
+    let mut stream = rig.builder(Endpoint::Market).backoff(Duration::ZERO, Duration::ZERO).connect().unwrap();
+
+    let peer = rig.peer().await;
+    peer.close(1000);
+    assert_eq!(next_reconnecting(&mut stream).await.1, Duration::from_secs(1), "a close with no back-off");
+
+    let peer = rig.peer().await;
+    peer.hello();
+    peer.send(&json!({ "type": "goodbye", "ts": HELLO_TS, "reason": "going_away", "reconnect_after_ms": 0 }));
+    peer.close(4503);
+    assert_eq!(next_reconnecting(&mut stream).await.1, Duration::from_secs(1), "a goodbye of 0 ms");
+
+    rig.gateway.refusals.lock().unwrap().push_back(ConnectError { message: "busy".into(), status: Some(503), retry_after: Some(Duration::ZERO) });
+    assert_eq!(next_reconnecting(&mut stream).await.1, Duration::from_secs(1), "a Retry-After of 0");
+    rig.peer().await;
+    stream.close().await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_refused_handshake_waits_retry_after_and_a_fatal_status_ends_the_stream() {
     let mut rig = Rig::new();
     rig.gateway.refusals.lock().unwrap().push_back(ConnectError { message: "the server refused the connection with HTTP 503".into(), status: Some(503), retry_after: Some(Duration::from_secs(7)) });

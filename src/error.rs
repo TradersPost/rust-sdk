@@ -321,8 +321,9 @@ impl Error {
 
     /// True only for a **write** that may have been applied, with no definitive answer: a timeout, a lost connection or a stalled
     /// body after the request was sent, a 408, a bare 502, 503 or 504 (a 503 without `Retry-After`, or one the API says is unknown or
-    /// kept the key), and any 5xx the API says is unknown. Never for a read, never for a 4xx but 408, never for a failure before the
-    /// request was sent, and never together with [`Error::retryable`]. For an order write (place, modify, cancel) or a position close, any 5xx and a 408 always count.
+    /// kept the key). A plain 500, or any other 5xx, of a write that is not an order or a position write is not: it is a refusal. Never for
+    /// a read, never for a 4xx but 408, never for a failure before the request was sent, and never together with [`Error::retryable`].
+    /// For an order write (place, modify, cancel) or a position close, any 5xx and a 408 always count.
     ///
     /// When `outcome_unknown` is true the call may have been applied: read the state, or repeat it with the same idempotency key
     /// ([`Error::idempotency_key`]); never repeat it with a new key.

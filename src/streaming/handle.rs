@@ -32,7 +32,7 @@ pub enum Event {
         /// What ended the connection, with no credential in it.
         reason: String,
     },
-    /// The session could not be renewed; the client tries again in 10 seconds, and reconnects if the session ends first.
+    /// The session could not be renewed; it is not asked again: the socket ends with its session and the client reconnects.
     RenewalFailed {
         /// What failed.
         reason: String,
@@ -172,7 +172,7 @@ impl StreamBuilder {
     }
 
     /// The reconnect back-off: `base` doubling up to `max`, plus up to `base` of jitter (1 and 30 seconds by default). A reconnect
-    /// never comes sooner than `base` or half a second, whatever the server asks, so a `0` cannot make a tight loop.
+    /// never comes sooner than `base` or one second, whatever the server asks, so a `0` cannot make a tight loop.
     pub fn backoff(mut self, base: Duration, max: Duration) -> Self {
         self.settings.backoff_base = base;
         self.settings.backoff_max = max;

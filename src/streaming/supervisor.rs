@@ -22,11 +22,7 @@ use crate::{models, Client, Error};
 
 /// The shortest wait before any reconnect, whatever the back-off setting, `Retry-After` or `goodbye.reconnect_after_ms` say (a `0`
 /// is not a request to reconnect in a tight loop).
-const MINIMUM_WAIT: Duration = Duration::from_millis(500);
-
-/// The first wait before the session is asked to renew again after a failure; it doubles up to [`RENEWAL_RETRY_MAX`].
-const RENEWAL_RETRY_BASE: Duration = Duration::from_secs(10);
-const RENEWAL_RETRY_MAX: Duration = Duration::from_secs(120);
+const MINIMUM_WAIT: Duration = Duration::from_secs(1);
 
 /// A session's answer for one endpoint: where to connect and the single-use ticket to connect with.
 #[derive(Clone)]
@@ -268,19 +264,6 @@ impl State {
         .max(floor)
     }
 
-    /// When the renewal of the session is asked again after it failed: 10 seconds doubling to 2 minutes, plus jitter, and never
-    /// sooner than the `Retry-After` of the answer.
-    fn renewal_retry(&self, failures: u32, error: &Error) -> Duration {
-        let jitter = (self.settings.jitter)().clamp(0.0, 1.0);
-        let grown = RENEWAL_RETRY_BASE.saturating_mul(2_u32.saturating_pow(failures.min(20))).min(RENEWAL_RETRY_MAX) + RENEWAL_RETRY_BASE.mul_f64(jitter);
-        let asked = match error {
-            Error::Api(api) => api.retry_after.unwrap_or_default(),
-            _ => Duration::ZERO,
-        };
-
-        grown.max(asked)
-    }
-
     /// Sleeps for `duration` and keeps taking commands. False when the stream was stopped meanwhile.
     async fn wait(&mut self, cancel: &mut watch::Receiver<bool>, duration: Duration) -> bool {
         let until = Instant::now() + duration;
@@ -474,7 +457,6 @@ impl State {
         let mut live = false;
         let mut goodbye: Option<Goodbye> = None;
         let mut pings: u64 = 0;
-        let mut renewal_failures: u32 = 0;
 
         loop {
             let silent_at = last_seen + self.settings.silence_timeout;
@@ -527,7 +509,6 @@ impl State {
 
                     match opened {
                         Ok(ticket) => {
-                            renewal_failures = 0;
                             let id = self.next_id("r");
 
                             if let Err(outcome) = self.send(socket, cancel, &json!({ "op": "reauthorize", "id": id, "ticket": ticket.ticket })).await {
@@ -535,10 +516,7 @@ impl State {
                             }
                         }
                         Err(error) => {
-                            // Asked again with a back-off, and not at all when asking again cannot help (a revoked token): the
-                            // session then ends on its own and the reconnect says why.
-                            renew_at = (!Self::cannot_be_fixed_by_asking_again(&error)).then(|| Instant::now() + self.renewal_retry(renewal_failures, &error));
-                            renewal_failures = renewal_failures.saturating_add(1);
+                            // Not asked again: the socket ends with its session and the reconnect opens the next, as in every SDK.
 
                             if !self.emit(cancel, Ok(Event::RenewalFailed { reason: error.to_string() })).await {
                                 return Outcome::Cancelled;
@@ -717,12 +695,12 @@ mod tests {
         peer.send(&json!({ "type": "goodbye", "ts": "2026-01-02T15:04:06Z", "reason": "going_away", "reconnect_after_ms": 0 }));
         peer.close(4503);
         let (_, delay) = reconnecting(&mut handle).await;
-        assert!(delay >= Duration::from_millis(500), "{delay:?}");
+        assert!(delay >= Duration::from_secs(1), "{delay:?}");
 
         // `Retry-After: 0` of a refused handshake.
         gateway.refuse_next(ConnectError { message: "busy".into(), status: Some(503), retry_after: Some(Duration::ZERO) });
         let (_, delay) = reconnecting(&mut handle).await;
-        assert!(delay >= Duration::from_millis(500), "{delay:?}");
+        assert!(delay >= Duration::from_secs(1), "{delay:?}");
 
         // `Retry-After: 0` of a refused session, and a back-off set to zero.
         let client = Client::builder().token("test-token").build().unwrap();
@@ -730,7 +708,7 @@ mod tests {
         gateway.fail_next_session(api(503, Some("0")));
         let mut handle = gateway.apply(client.stream(Endpoint::Market)).backoff(Duration::ZERO, Duration::ZERO).connect().unwrap();
         let (_, delay) = reconnecting(&mut handle).await;
-        assert!(delay >= Duration::from_millis(500), "{delay:?}");
+        assert!(delay >= Duration::from_secs(1), "{delay:?}");
     }
 
     #[tokio::test(start_paused = true)]
@@ -822,44 +800,18 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_failed_renewal_is_asked_again_with_a_growing_wait_and_honors_retry_after() {
+    async fn a_failed_renewal_is_not_asked_again() {
         let gateway = FakeGateway::new();
         let mut handle = quiet(&gateway);
         let server = gateway.peer().await;
         server.hello();
-        for error in [api(500, None), api(500, None), api(500, None), api(429, Some("300"))] {
-            gateway.fail_next_session(error);
-        }
-
-        let mut moments = Vec::new();
-        for _ in 0..4 {
-            moments.push(renewal_failed(&mut handle).await);
-        }
-        let gaps: Vec<u64> = moments.windows(2).map(|pair| (pair[1] - pair[0]).as_secs()).collect();
-
-        assert_eq!(gaps, [10, 20, 40], "10 seconds doubling");
-        assert_eq!(gateway.sessions_opened(), 1, "only the connection's own session was opened until a renewal worked");
-
-        // The wait after the 429 is the 300 seconds it asked.
         gateway.fail_next_session(api(500, None));
-        let after = renewal_failed(&mut handle).await;
-        assert!(after - moments[3] >= Duration::from_secs(300), "{:?}", after - moments[3]);
-        drop(server);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_renewal_refused_for_a_reason_that_stays_is_not_asked_again() {
-        let gateway = FakeGateway::new();
-        let mut handle = quiet(&gateway);
-        let server = gateway.peer().await;
-        server.hello();
-        gateway.fail_next_session(api(401, None));
 
         renewal_failed(&mut handle).await;
 
         let more = tokio::time::timeout(Duration::from_secs(3600), handle.next()).await;
         assert!(more.is_err(), "no further event, no further request: {more:?}");
-        assert_eq!(gateway.sessions_opened(), 1);
+        assert_eq!(gateway.sessions_opened(), 1, "only the connection's own session was opened");
         drop(server);
     }
 

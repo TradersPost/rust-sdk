@@ -1,7 +1,7 @@
 //! Real-time quotes, orders and positions over WebSocket. Needs the `streaming` cargo feature.
 //!
 //! ```toml
-//! traderspost = { version = "0.1", features = ["streaming"] }
+//! traderspost = { version = "0.2", features = ["streaming"] }
 //! ```
 //!
 //! A stream is one socket on one of the two endpoints ([`Endpoint::Market`] for quotes, [`Endpoint::Trading`] for orders and
@@ -14,10 +14,9 @@
 //! - **Notices a dead connection**: a JSON `ping` every 20 seconds, and 60 seconds of silence reconnect.
 //! - **Renews the session** (`reauthorize`) three minutes before it ends, without dropping the stream.
 //! - **Reconnects with a back-off** (1 s doubling to 30 s, plus up to a second of jitter, starting again after a connection that
-//!   stayed up 30 seconds), waiting what `goodbye.reconnect_after_ms` or `Retry-After` say, and never less than half a second or the
+//!   stayed up 30 seconds), waiting what `goodbye.reconnect_after_ms` or `Retry-After` say, and never less than one second or the
 //!   back-off base, even after a clean close or a `0` from the server. The wait ends at once when the stream is closed. One reconnect
-//!   is one session request, and a renewal that fails is asked again after 10 seconds doubling to 2 minutes (not at all after a refusal
-//!   asking again cannot fix).
+//!   is one session request. A renewal that fails is not asked again: the socket ends with its session and the reconnect opens the next.
 //! - **Stops** when the session or the handshake is refused for a reason asking again cannot fix (a client error other than 408 and
 //!   429: a revoked token, a missing scope, no streamable account; a handshake 401 gets one retry with a fresh session), and on the close codes that say so: `4403` ([`StreamError::AccessRemoved`]), `4400` ([`StreamError::Protocol`]) and `4410`
 //!   ([`StreamError::Idle`]). `4409` ([`StreamError::Replaced`]: a newer connection took over) is not reconnected unless you ask
@@ -71,7 +70,8 @@
 //! # Another gateway, another CA
 //!
 //! [`ClientBuilder::gateway_url`](crate::ClientBuilder::gateway_url) moves the sockets to a relay, a
-//! proxy or a local gateway: the scheme, host and port of every session address are replaced and its path is kept. The ticket is sent
+//! proxy or a local gateway: the scheme, host and port of every session address are replaced, and the path of the gateway becomes the prefix of
+//! the session's path (`https://proxy.example/tp` reaches `wss://proxy.example/tp/stream/market`), as the path of the base URL is the prefix of the REST paths. The ticket is sent
 //! to that host. The sockets use the TLS of the crate's feature (`native-tls`: the system's trust store, OpenSSL on Linux and so
 //! `SSL_CERT_FILE` and `SSL_CERT_DIR`; `rustls`: the platform's native roots, which honour the same variables on Linux), so a
 //! gateway behind your own certificate authority needs that CA in the system store or in `SSL_CERT_FILE`, with no code. For anything
@@ -145,7 +145,7 @@ pub use supervisor::{SessionSource, Ticket};
 use crate::Client;
 
 impl Client {
-    /// The address to connect to for a session's: the session's own, or its path on the gateway set with
+    /// The address to connect to for a session's: the session's own, or its path (after the gateway's own path) on the gateway set with
     /// [`ClientBuilder::gateway_url`](crate::ClientBuilder::gateway_url).
     pub(crate) fn gateway_address(&self, session_url: &str) -> Result<String, crate::Error> {
         let Some(gateway) = self.gateway_url.as_deref() else {
@@ -163,6 +163,8 @@ impl Client {
         address.set_scheme(scheme).map_err(|()| invalid())?;
         address.set_host(gateway.host_str()).map_err(|_| invalid())?;
         address.set_port(gateway.port()).map_err(|()| invalid())?;
+        let path = format!("{}{}", gateway.path().trim_end_matches('/'), address.path());
+        address.set_path(&path);
 
         Ok(address.into())
     }

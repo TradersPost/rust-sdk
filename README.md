@@ -3,21 +3,22 @@
 The Rust client for the [TradersPost API](https://docs.traderspost.io), generated from the API's OpenAPI description. Use it to
 read and change your account, strategies, subscriptions, orders and positions from Rust code.
 
-| | |
+| Property | Value |
 |---|---|
 | Package | crate `traderspost` (`use traderspost::Client;`) |
 | Requires | Rust 1.89 or newer |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
-| Status | **Preview.** Not published to crates.io yet. |
+| Status | **Preview.** Version 0.2.0 is published to crates.io. |
 
 ## Install
 
-Until the crate is published, add the repository as a git dependency in `Cargo.toml`:
-
-```toml
-[dependencies]
-traderspost = { git = "https://github.com/TradersPost/traderspost-rust" }
+```bash
+cargo add traderspost
 ```
+
+or `traderspost = "0.2"` in `Cargo.toml`. The code says `use traderspost::Client;`.
+
+The client is async and needs a runtime such as [Tokio](https://tokio.rs) to run. Real-time [streaming](#streaming) is the optional cargo feature `streaming`; the TLS library and the minimum Rust version are under [Configuration](#configuration).
 
 ## Authentication
 
@@ -27,9 +28,14 @@ Every call sends `Authorization: Bearer <token>`. A token is one of:
 - an **OAuth access token**, which a trader's approval gives your app, for the accounts that approved it.
 
 A token acts for one account and carries the scopes it was given. Live trading needs `write:trading:live`; the default scopes
-cover reading, configuration and paper trading. Keep tokens out of source control: the client reads `TRADERSPOST_TOKEN` from the environment.
+cover reading, configuration and paper trading. Keep tokens out of source control: read them from the environment. When you
+pass no token, `Client::builder().build()` reads `TRADERSPOST_TOKEN`; with neither, building the client returns `Error::Config`,
+and no call ever sends an empty bearer.
 
-> **A TradersPost Paper account streams quotes, not orders or positions.** It is an account like any other in the streaming session, with `channels: ["quotes"]` only: its quotes arrive tagged with its `connection_account_id`, for `accounts` `"all"` or when you name it. A token whose only streamable account is a Paper account gets a market-only session. Orders and positions need a broker account that streams (a broker's own paper account, such as Alpaca Paper, does): naming a Paper account for them is refused with `insufficient_scope`, `client.stream(Endpoint::Trading)` ends with `StreamError::Session` wrapping `Error::Config` when the session has no trading endpoint, and you can poll them over REST. A token with only `stream:trading` and no account that streams orders gets `422 no_streamable_accounts`. See the [streaming guide](https://docs.traderspost.io/docs/developer-resources/public-api-streaming).
+**The default API is production.** Unless you point it elsewhere with `base_url(..)`, the client talks to `https://api.traderspost.io`, and a token for a live account trades with real money: set it before you run an example against a
+development or staging host, or the token goes to production. The only environment variable the client reads for its
+settings is `TRADERSPOST_TOKEN`: no variable changes the address, so a stray one cannot send your token to another server.
+A token without `write:trading:live` cannot place a live order whatever the address.
 
 ## Quick start
 
@@ -50,18 +56,52 @@ async fn main() -> Result<(), traderspost::Error> {
 }
 ```
 
+[`examples/src/quickstart.rs`](examples/src/quickstart.rs) is this snippet, and CI compiles it.
+[`examples/src/dry-run-order.rs`](examples/src/dry-run-order.rs) previews an order: a dry run that changes nothing.
+[`examples/src/another-environment.rs`](examples/src/another-environment.rs) points a client at another API, another gateway and a private certificate authority.
+[`examples/src/stream-quotes.rs`](examples/src/stream-quotes.rs) streams quotes.
+[`examples/src/stream-orders.rs`](examples/src/stream-orders.rs) streams orders and positions.
+
+The quick start reads from the REST API, so it works with any token. The [streaming](#streaming) example's quotes work with any account, a TradersPost Paper account included; its orders and positions need a broker account that streams them (a Paper account carries quotes only).
+
+## The client
+
+`traderspost::Client` is the entry point. It has one method per group of the API (`account()`, `brokers()`, `connection_accounts()`, `connections()`, `options()`, `orders()`, `positions()`, `quotes()`, `signals()`, `strategies()`, `streaming()`, `subscriptions()`, `tickers()` and `trades()`) with one method per operation, named for what it does: the name the `tp` command line gives the operation.
+
+A method takes the required parameters of the operation. When the operation has optional ones (filters, `limit`, the `Idempotency-Key`),
+it returns a request builder: set the ones you need by name, then `send().await`. Every call answers `Result<T, traderspost::Error>`.
+
+```rust
+let account = client.account().get().await?;
+let page = client.strategies().list().owned(true).limit(10).send().await?;
+let orders = client.orders().list("account-id").send().await?;
+```
+
+Ids and times are strings (a model's `id` goes back as `&order.id`: a parameter that takes an id takes `&str`). An optional field is
+an `Option` that is left out of the request while it is `None`. Scopes have readable constants
+(`TokenScope::WRITE_TRADING_LIVE`).
+
+```rust
+use traderspost::models::{CreateOrderInput, OrderSide, OrderType};
+
+let mut input = CreateOrderInput::new("AAPL".to_owned(), OrderSide::Buy, OrderType::Market);
+input.quantity = Some("10.5".to_owned());
+
+let order = client.orders().create("account-id", input).send().await?;
+```
+
 ## Configuration
 
-`Client::builder()` sets a client up; `Client::new(token)` is `Client::builder().token(token).build()`. The quick start talks to production: only `base_url(..)` points a client at another server, and no environment variable does (a stray variable must never send your token elsewhere). `build()` fails with `Error::Config` when there is no token, so a missing token never turns into a request with an empty bearer.
+`Client::builder()` sets a client up; `Client::new(token)` is `Client::builder().token(token).build()`. The quick start talks to production: only `base_url(..)` points a client at another server.
 
 | Builder method | Default | |
 |---|---|---|
 | `token(..)` | `TRADERSPOST_TOKEN` from the environment | The personal API token or OAuth access token. |
 | `base_url(..)` | `https://api.traderspost.io` (never read from the environment: see [Another environment](#another-environment-development-and-testing)) | Another server: a local API, a proxy, a stub in a test. An invalid URL fails `build()` with `Error::Config`. |
-| `gateway_url(..)` | the address each streaming session gives (never read from the environment) | Moves the [streams](#streaming) to a relay, a proxy or a local gateway: `wss://relay.internal:8443`, no path (the scheme, host and port of the session's address are replaced and its path is kept). An invalid value fails `build()` with `Error::Config`. The ticket is sent to that host: name only one you trust. |
-| `timeout(..)` | 30 seconds | How long one request may take, from sending to the whole answer (headers and body). A request that takes longer fails with a timeout error; the SDK never sends it again. |
+| `gateway_url(..)` | the address each streaming session gives (never read from the environment) | Moves the [streams](#streaming) to a relay, a proxy or a local gateway: `wss://relay.internal:8443`. The scheme, host and port of the session's address are replaced, and the path of the gateway is the prefix of the session's path, as the path of `base_url(..)` is for REST (`https://proxy.example/tp` reaches `wss://proxy.example/tp/stream/market`; a trailing slash makes no difference). An invalid value fails `build()` with `Error::Config`. |
+| `timeout(..)` | 30 seconds | How long one request may take, from sending to the whole answer (headers and body). A request that takes longer fails with a timeout error. |
 | `http_client(..)` | a new `reqwest::Client` | Your own `reqwest::Client`: proxy, TLS roots, connection pool. Its own timeout stays unless you set `timeout(..)`. |
-| `user_agent_suffix(..)` | none | Added to the `User-Agent`: `traderspost-rust/0.1.0 my-app/2.0`. |
+| `user_agent_suffix(..)` | none | Added to the `User-Agent`: `traderspost-rust/<version> my-app/2.0`. |
 
 ```rust
 use std::time::Duration;
@@ -74,22 +114,46 @@ let client = Client::builder()
     .build()?;
 ```
 
-### Another environment (development and testing)
+The crate uses the platform's TLS (`native-tls`, the default); for `rustls` build with `default-features = false, features = ["rustls"]`. It needs Rust 1.89 or newer (tested in CI on 1.89, stable and beta).
 
-Production is the default: with no configuration a client talks to `https://api.traderspost.io` and the streams connect where the session says. The SDK never reads `TRADERSPOST_BASE_URL` or `TRADERSPOST_GATEWAY_URL` on its own (a stray variable must not send a real token to another server). A developer points it elsewhere in one of three explicit ways:
+The same in every SDK:
 
-1. **Options:** `base_url(..)` (the API) and `gateway_url(..)` (the stream gateway; the default is the address the streaming session names).
-2. **The opt-in helper `ClientBuilder::from_env()`**, which reads `TRADERSPOST_TOKEN`, `TRADERSPOST_BASE_URL` and `TRADERSPOST_GATEWAY_URL` and nothing else. A variable that is empty counts as unset, and a method you call after it wins over the variable. It is for development, tests and the CI of your own app; a customer-facing app uses the plain constructor (`Client::new`, `Client::builder()`), which ignores both URL variables.
-3. **A private certificate authority**, for a dev stack with its own CA (below).
+- **Token.** Pass it as `token(..)`, or set `TRADERSPOST_TOKEN`; [Authentication](#authentication) says what happens with neither.
+- **Production by default.** The client calls `https://api.traderspost.io` unless you set `base_url(..)`; [Another environment](#another-environment-development-and-testing) shows the options and the opt-in helper that read an address.
+- **Gateway.** `gateway_url(..)` moves the streams only (a path on it, such as a proxy at `/tp`, is kept in front of the stream path); left out, a stream connects to the address its streaming session names. The ticket is sent to that host: name only one you trust.
+- **Timeout.** 30 seconds by default, for the headers and the body of one request.
+- **Sharing.** A `Client` is cheap to clone and safe to share between tasks and threads.
+
+## Another environment (development and testing)
+
+A client talks to production unless you say otherwise ([Authentication](#authentication)). Pointing it elsewhere is always explicit, in one of
+three ways, and the SDK never reads an address from the environment on its own.
+
+1. **Options**: `base_url(..)` for the API and `gateway_url(..)` for the stream gateway (see [Configuration](#configuration)).
+2. **The opt-in helper** `ClientBuilder::from_env()` reads `TRADERSPOST_TOKEN`, `TRADERSPOST_BASE_URL` and `TRADERSPOST_GATEWAY_URL`, and nothing else, when you call it. A method you call after it wins over the variable. An empty variable counts as unset. It is for development, tests and the CI of your own app; a customer-facing app uses the plain constructor (`Client::new`, `Client::builder()`), which ignores both URL variables.
+3. **A private certificate authority** (a development stack with its own CA): the builder trusts it for the REST calls and for the sockets of the streams, as [below](#trusting-a-private-certificate-authority).
+
+Trust the CA rather than turning certificate verification off: the token travels in every request.
 
 ```rust
-use traderspost::{Client, ClientBuilder};
+use traderspost::Client;
 
-// 1. Options.
-let staging = Client::builder().token("test-token").base_url("https://api.staging.example.com").gateway_url("wss://stream.staging.example.com").build()?;
+#[tokio::main]
+async fn main() -> Result<(), traderspost::Error> {
+    // A development stack: its own API, its own stream gateway and a certificate authority of its own, which the client trusts for
+    // the REST calls and for the streams. Nothing is read from the environment but the token (TRADERSPOST_TOKEN): to read the two
+    // addresses from TRADERSPOST_BASE_URL and TRADERSPOST_GATEWAY_URL, start from `ClientBuilder::from_env()` instead.
+    let client = Client::builder()
+        .base_url("https://localhost:8443")
+        .gateway_url("wss://localhost:8443")
+        .ca_certificate_file("dev-ca.pem")
+        .build()?;
 
-// 2. The opt-in helper: TRADERSPOST_TOKEN, TRADERSPOST_BASE_URL and TRADERSPOST_GATEWAY_URL, an option after it wins.
-let from_env = ClientBuilder::from_env().timeout(std::time::Duration::from_secs(10)).build();
+    let account = client.account().get().await?;
+    println!("{}", account.name);
+
+    Ok(())
+}
 ```
 
 ### Trusting a private certificate authority
@@ -106,35 +170,23 @@ let client = traderspost::Client::builder().token("test-token").base_url("https:
 
 The REST client and the stream socket are tested against local TLS servers signed by a throwaway CA made in the test, with and without the CA.
 
-A `Client` is cheap to clone and safe to share between tasks and threads. The crate uses the platform's TLS (`native-tls`, the default); for `rustls` build with `default-features = false, features = ["rustls"]`. It needs Rust 1.89 or newer (tested in CI on 1.89, stable and beta). The reference of every method and type is the rustdoc of the crate: `cargo doc --open`, and [docs.rs/traderspost](https://docs.rs/traderspost) once it is published.
+There is no option that turns certificate verification off: trust the CA instead. For a CA trusted by the system (and so by the streams), one variable is enough, with no code:
 
-## The client
-
-The client has one method per group of the API (`account()`, `strategies()`, `orders()`, `connection_accounts()`, ...) and each has one method per operation, named for what it does. A method takes the required parameters of the operation. When the operation has optional ones (filters, `limit`, the `Idempotency-Key`), it returns a request builder: set the ones you need by name, then `send().await`. Every call answers `Result<T, traderspost::Error>`.
-
-```rust
-let account = client.account().get().await?;
-let page = client.strategies().list().owned(true).limit(10).send().await?;
-let enabled = client.strategies().enable("strategy-id").send().await?;
-let orders = client.orders().list("account-id").send().await?;
+```bash
+export SSL_CERT_FILE=/etc/my-company/ca.pem
 ```
 
-Ids and times are strings (a model's `id` goes back as `&order.id`: a parameter that takes an id takes `&str`), and money and quantities are decimal strings, so nothing is rounded on the way and no other crate is needed to build a request. An optional field is an `Option` that is left out of the request while it is `None`; an enum answers `Unrecognized(raw)` for a value this version does not know, so a new server value never fails a whole page, and the raw value is sent back as it is. Scopes have readable constants (`TokenScope::WRITE_TRADING_LIVE`).
+To trust a CA in code for the REST calls only, give the client your own HTTP client. `traderspost::reqwest` is the `reqwest` the crate uses, so the types match; a stream does not use that HTTP client, it opens its sockets with the system's trust or with the [`Connector`](#another-gateway-and-your-own-connector) you give it:
 
 ```rust
-use traderspost::models::{CreateOrderInput, OrderSide, OrderType};
-
-let mut input = CreateOrderInput::new("AAPL".to_owned(), OrderSide::Buy, OrderType::Market);
-input.quantity = Some("10.5".to_owned());
-
-let order = client.orders().create("account-id", input).send().await?;
+let ca = traderspost::reqwest::Certificate::from_pem(&std::fs::read("ca.pem")?)?;
+let http = traderspost::reqwest::Client::builder().add_root_certificate(ca).build()?;
+let client = traderspost::Client::builder().http_client(http).build()?;
 ```
 
-The answer of a call has a twin with the metadata: `send_with_meta()` answers a `Response<T>` with `data`, `status`, `request_id`, `replayed` (true when the API answers a repeated `Idempotency-Key` with the first result) and `headers`; a method without optional parameters has `get_with_meta()` and so on.
+## Pagination
 
-### Pagination
-
-A list answers one page: `data` and `pagination`, whose `next_cursor` is the `cursor` of the next page. To walk every item without handling cursors, end the builder with `paginate()` instead of `send()`. It answers a `Pager`, a `futures::Stream` of `Result<Item, Error>` that fetches the next page only when the current one is used up, keeps the filters you set, owns the client it needs (return it, or move it to another task) and ends at the first error. Use `StreamExt` from `futures-util` (`take`, `try_collect`, `map`), or the `next()` of the pager itself.
+A list call answers one page: `data` holds the items and `pagination.next_cursor` is the `cursor` of the next page. To walk every item without handling cursors, use `paginate()` in place of `send()` at the end of the builder. It answers a `Pager`, a `futures::Stream` of `Result<Item, Error>`, which owns the client it needs (return it, or move it to another task). It requests a page only when the loop needs one, so you can stop early and the requests stop with you: nothing is read ahead, and no helper collects everything (each page is one request, so you decide how many to make). It keeps the filters you set, `limit` sets the size of a page, and the walk ends when the API says there is no next page or a page repeats its cursor. The stream yields the error and ends.
 
 ```rust
 let mut strategies = client.strategies().list().owned(true).paginate();
@@ -143,29 +195,259 @@ while let Some(strategy) = strategies.next().await {
 }
 ```
 
-## Dry runs
+Use `StreamExt` from `futures-util` (`take`, `try_collect`, `map`), or the `next()` of the pager itself. A `cursor` you set on the builder starts the walk there.
 
-Operations that change something can be previewed. Each has two methods: `enable(id)` does it and answers what it came to, `preview_enable(id)` answers what it would do and changes nothing. Both take the same parameters and builders.
+## Per-call options
+
+The options of a call apply to that call only; the client is untouched.
+
+Every call takes the same options, in every TradersPost SDK: a request has `.options(CallOptions)`, and an operation without optional parameters has a `*_with_options(.., CallOptions)` twin (it answers the `Response` with the metadata). `CallOptions` has:
+
+| Option | Meaning |
+|---|---|
+| `timeout` | This call's deadline, for the headers **and** the body, instead of the client's. |
+| `idempotency_key` | A write only: the key this call is sent with, instead of the random one. A read or a preview given one is an invalid-argument error, since a key means nothing there. The `.idempotency_key(..)` of the request wins. A preview request has no `.idempotency_key(..)` and is sent with no key at all. The error is `Error::InvalidArgument`, returned before anything is sent. |
+| `header(name, value)` | Extra request headers for this call (a trace id). `Authorization`, `Content-Type`, `Accept`, `User-Agent` and `Idempotency-Key` are the SDK's (add to the User-Agent with the client's own option): naming one is an invalid-argument error, and nothing is sent. The error is `Error::InvalidArgument`; so is a header name or value that is not valid. |
+| `on_response` | A callback that receives the status, the headers and the request id of the final answer, an error answer included. |
+| Cancelling: dropping the future | A `tokio::select!` that lost, `tokio::time::timeout` or an aborted task ends the call. |
 
 ```rust
-let preview = client.strategies().preview_enable("strategy-id").send().await?;
-for strategy in &preview.would_change {
-    println!("would enable {}", strategy.name);
-}
+use std::time::Duration;
+use traderspost::CallOptions;
 
-let enabled = client.strategies().enable("strategy-id").send().await?;
+let options = CallOptions::new()
+    .timeout(Duration::from_secs(5))
+    .header("x-trace-id", "abc-123")
+    .on_response(|info| println!("{} {:?}", info.status, info.request_id));
+
+let strategies = client.strategies().list().options(options.clone()).send().await?;
+let account = client.account().get_with_options(options).await?;
+```
+
+`paginate()`, with the options set on the builder, passes the options to every page request. There is no per-call retry option: the SDK never retries.
+
+## Dry runs
+
+An operation that changes something and can be previewed comes as two methods: `enable(id)` does it and answers what
+it came to, and `preview_enable(id)` sends the same request as a dry run (`dry_run=true`), changes **nothing** and answers
+what the call would do. The API wraps a dry run as `{dry_run, result, preview}`; the SDK takes the member out for you, so a preview
+is a model of its own (such as `StrategyTogglePreview`), never an envelope you have to take apart. A preview needs the same scopes
+as the write. It changes nothing, so it takes no idempotency key.
+
+```rust
+use traderspost::models::{CreateOrderInput, OrderSide, OrderType};
+use traderspost::Client;
+
+#[tokio::main]
+async fn main() -> Result<(), traderspost::Error> {
+    // The token is read from TRADERSPOST_TOKEN.
+    let client = Client::builder().build()?;
+
+    // An order is placed on a connection account: take the first one of the token.
+    let accounts = client.connection_accounts().list().send().await?;
+    let Some(account) = accounts.data.first() else {
+        println!("the token has no connection account");
+        return Ok(());
+    };
+
+    let mut input = CreateOrderInput::new("AAPL".to_owned(), OrderSide::Buy, OrderType::Market);
+    input.quantity = Some("1".to_owned());
+
+    // A preview sends the request as a dry run: every check of the real order, nothing is sent to the broker, and it takes no
+    // idempotency key (it changes nothing). Call `create` with the same input to place the order.
+    match client.orders().preview_create(&account.id.to_string(), input).send().await {
+        Ok(plan) => {
+            println!("{} on a {} account", plan.order.as_ref().map_or("no order", |order| order.symbol.as_str()), plan.mode);
+            if let Some(estimated) = &plan.estimated {
+                println!("about {} at {}", estimated.quantity.as_deref().unwrap_or("-"), estimated.price.as_deref().unwrap_or("-"));
+            }
+            for warning in &plan.warnings {
+                println!("warning: {warning}");
+            }
+            for reason in &plan.blocked_by {
+                println!("blocked: {reason}");
+            }
+        }
+        Err(error) if error.is_validation() => {
+            for field in error.field_errors() {
+                println!("{}: {}", field.field, field.message);
+            }
+        }
+        Err(error) => return Err(error),
+    }
+
+    Ok(())
+}
+```
+
+## Errors
+
+Every call answers `Result<T, traderspost::Error>`, one type for the whole client. `Error::Api(Box<ApiError>)` is the API's answer; `Error::Transport { .. }` no answer; `Error::Decode { .. }`, `Error::Config(..)` and `Error::InvalidArgument(..)` the rest. `error.kind()` answers an `ErrorKind` to branch on, with helpers (`is_not_found()`, `is_validation()`, `is_rate_limit()`, ...).
+
+There is one kind for each status in the table below, and any other status has its own kind, so no refusal is lost. Connection, timeout, configuration and invalid-argument errors are not answers of the API: nothing answered, or nothing was sent.
+
+| Status | `ErrorKind` (helper) | When |
+|---|---|---|
+| 400 | `BadRequest` (`is_bad_request()`) | the request is malformed (a cursor that is not one, a body that is not JSON) |
+| 401 | `Authentication` (`is_authentication()`) | the token is missing, wrong, expired or revoked |
+| 402 | `PaymentRequired` (`is_payment_required()`) | the plan does not include it |
+| 403 | `Permission` (`is_permission()`) | the token lacks a scope (`required_scopes()` names them), or the account may not do this |
+| 404 | `NotFound` (`is_not_found()`) | there is no such thing on this account |
+| 409 | `Conflict` (`is_conflict()`) | the call conflicts with the state, or its `Idempotency-Key` is in use by a call still running (`idempotency_in_progress`) |
+| 422 | `Validation` (`is_validation()`) | a value is refused: `field_errors()` lists each field and why; the list is empty when the whole request is refused (`order_refused`, `idempotency_key_reused`), so switch on the code |
+| 429 | `RateLimit` (`is_rate_limit()`) | too many requests; `retry_after()` says how long the API asks to wait |
+| 5xx | `Server` (`is_server()`) | the API or a broker behind it failed |
+| any other (405, 410, 413, ...) | `Other`, with the status kept | a refusal without a kind of its own |
+| 2xx | `Decode` | the answer cannot be read as what the operation documents |
+| none | `Connection` (`is_connection()`) | no answer: refused, reset, DNS, TLS |
+| none | `Timeout` (`is_timeout()`) | the deadline passed, before the headers or while the body was read |
+| none | `Config` | the client was built without a token, or with an option that cannot work: nothing was sent |
+| none | `InvalidArgument` (`is_invalid_argument()`) | an argument the client refuses before sending it: nothing was sent |
+
+```rust
+match client.strategies().enable("strategy-id").send().await {
+    Ok(enabled) => println!("enabled: {}", enabled.enabled),
+    Err(error) if error.is_not_found() => println!("no such strategy"),
+    Err(error) if error.is_validation() => {
+        for field in error.field_errors() {
+            println!("{}: {}", field.field, field.message);
+        }
+    }
+    Err(error) if error.is_rate_limit() => println!("wait {:?}", error.retry_after()),
+    Err(error) if error.is_authentication() => println!("check the token"),
+    Err(error) => return Err(error),
+}
+```
+
+What an error holds (the status, the headers, the body and the problem only when the API answered):
+
+| Member | Holds |
+|---|---|
+| `status()` | the HTTP status (`None` when there was no answer) |
+| `code()` | the API's stable problem code (`not_found`, `validation_failed`, `rate_limited`, ...): switch on it, not on the message |
+| `message` | what happened in a sentence: the problem's `detail`, else its `title`. The message of an error never contains headers or the body, only the status, the code and the detail. |
+| `problem()` | the parsed `application/problem+json` body |
+| `request_id()` | the id to quote to TradersPost support (the problem's, else the `X-Request-Id` header) |
+| `retry_after()` | how long the API asked to wait, from `Retry-After` as seconds or as an HTTP date (an `Option<Duration>`) |
+| `headers()` | all the headers of the answer |
+| `body()` | the body of the answer exactly as it came |
+| `idempotency_key()` | for a write, the `Idempotency-Key` it was sent with (yours, or the one the SDK made), also when no answer came; empty for a read |
+| `retryable()` | advice: whether sending the same call again is safe (below) |
+| `outcome_unknown()` | whether a write may have been applied (below) |
+
+`Error::Api(Box<ApiError>)` carries `status`, `code`, `message` (the problem's `detail`), `problem` (with `errors` for a 422), `body` (the answer as text), `request_id`, `retry_after`, `idempotency_key`, `outcome_unknown`, `retryable` and all the `headers` as fields, and `idempotency_key_kept` (the answer says `Idempotency-Key-Kept: true`: the key is still reserved). The `Display` of a 422 names the fields (`422 validation_failed: ... (quantity: Must be positive.)`). `error.api()` is the `ApiError`, and `None` for any error that is not an answer.
+
+`Error::Transport { timeout, retryable, outcome_unknown, idempotency_key, .. }` is no answer: the connection failed (`ErrorKind::Connection`) or the deadline passed (`ErrorKind::Timeout`). Its message has the causes (`error sending request: ... Connection refused`) and `source()` is the cause. `Error::Decode { .. }` is an answer that could not be read. `Error::Config(..)` is a client that is not set up right (no token, a bad option) and `Error::InvalidArgument(..)` an argument of the call that is not usable (nothing was sent); both are outside the API branch.
+
+`retryable` is advice only: the SDK never retries a call, you decide. **`outcome_unknown`** is true only for a write that may have been applied and for which there is no definitive answer; [Retries and idempotency](#retries-and-idempotency) says when, and what to do then.
+
+## Retries and idempotency
+
+**The SDK never retries a call: handle a failure yourself.** One call is one request: no repeat, no backoff, no sleeping on `Retry-After`, and no
+option to turn retries on. Whether to repeat a call, when and how many times is yours to decide. A timeout, a `429`, a `5xx` or a lost connection
+fails the call at once with an error (`Error`), and it holds what you need to decide (see [Errors](#errors)). A connection or timeout error has its cause as `source()`. The timeout covers
+the whole answer, headers and body.
+
+Every write (`POST`, `PUT`, `PATCH`, `DELETE`) carries an `Idempotency-Key`: a random UUID for each call, or yours (`.idempotency_key("key")` on the builder). The error of a
+failed write names the key it was sent with (`error.idempotency_key()`). To repeat a write, send it again with the **same** key: the API answers the first
+result if the call was applied and applies it once if not, so nothing is done twice. A new key is a new call. The API keeps a key for 24 hours and answers a
+repeated key with the first result and the header `Idempotent-Replayed: true`. A call that failed before anything was applied does not use its key up. When
+the answer says the key is kept (`Idempotency-Key-Kept: true`) the call may have been applied: the same key is refused with a `409`
+`idempotency_in_progress` until the first call is settled, so read the state first. A missed order is better than a duplicate one.
+
+```rust
+use std::time::Duration;
+
+// The SDK sent the call once. Here the caller decides: wait what the API asked, then repeat the write with the same key.
+match client.strategies().enable("strategy-id").send().await {
+    Ok(enabled) => println!("enabled: {}", enabled.enabled),
+    Err(error) if error.is_rate_limit() && error.retryable() => {
+        let wait = error.retry_after().unwrap_or(Duration::from_secs(1));
+        let key = error.idempotency_key().unwrap_or_default().to_owned();
+
+        tokio::time::sleep(wait).await;
+        client.strategies().enable("strategy-id").idempotency_key(key).send().await?;
+    }
+    Err(error) => return Err(error),
+}
+```
+
+`error.retryable()` is **advice only**, and the SDK never acts on it. It is true only where repeating the same call (a write: with the same idempotency key)
+is safe:
+
+- A read: after a `429`, `502`, `503` or `504`, and when no answer came (a timeout included).
+- A write: only after a `429`, after a `503` that carries `Retry-After` and does not say `outcome_unknown` or `Idempotency-Key-Kept: true`, and after a
+  connection that failed before the request was sent (host not found, connection refused).
+- A write that reaches a broker (placing, modifying or cancelling an order, cancelling all orders, closing a position, closing all positions, and the
+  previews of them): only after a `429` (the API's own rate limit, nothing reached the broker) or a connection that failed before the request was sent,
+  never after a `503`.
+- It is false for a write after a bare `502`, `503` or `504`, a timeout, a lost connection or a body that stalled (it may have been applied: read the
+  state, then decide), and for every other `4xx`.
+
+`error.outcome_unknown()` is true only for a **write** that may have been applied, with no definitive answer: a timeout, a lost connection or a stalled body
+after the request was sent, a `408`, a bare `502`, `503` or `504` (a `503` without `Retry-After`, or one that says `outcome_unknown` or
+`Idempotency-Key-Kept: true`); a `500` or any other `5xx` never counts on its own for a write that does not reach a broker. For a write that reaches a broker (the list above) any `5xx` (`500`, `502`, `503` with or without `Retry-After`, `504`)
+and a `408` leave the outcome unknown, whatever `Retry-After` or the body say: the API cannot tell whether the order reached the broker. It is never true for
+a read, for a `429`, for a `4xx` other than `408`, or for a failure before the request was sent, and never together with the advice to retry. **When the
+outcome is unknown the call may have been applied: read the state, or repeat it with the same idempotency key; never repeat it with a new key.**
+A `409` `idempotency_in_progress` on that repeat means the first call is not settled yet: read the state, or ask again later with the same key.
+
+`error.is_idempotency_in_progress()` is true for the `409` `idempotency_in_progress`.
+
+## The HTTP answer
+
+A call answers the model, not the HTTP response. To read how the API answered (the status, the headers such as the rate limit, the request id to quote when you ask for help, and whether a repeated write was answered from its saved result by its `Idempotency-Key`), end the request with `send_with_meta()` in place of `send()`:
+
+```rust
+let answer = client.orders().create("account-id", input).send_with_meta().await?;
+println!("{} {:?} {}", answer.status, answer.request_id, answer.replayed);
+```
+
+It answers a `Response<T>` with `data`, `status`, `request_id`, `replayed` (true when the API answers a repeated `Idempotency-Key` with the first result) and `headers`. A method without optional parameters has `get_with_meta()` and so on.
+
+A call that fails gives you an error that carries the status, the headers and the request id (see Errors).
+
+## Decimals
+
+Money, quantities and prices are decimal strings on the wire and stay strings in every answer, so no digit is rounded or lost (`"190.45"`). The API takes a plain decimal in a request: digits, an optional minus sign and a fraction, no exponent. `traderspost::Decimal` is a newtype over `String` (no extra crate): `"10.50".parse::<Decimal>()?` (it writes `1.5e3` out as `1500`, never in scientific notation, and `-0` as `0`), `Decimal::from(10)` for an integer, `Display`, `From<&str>`, and `.into()` for a field. There is no float constructor.
+
+Do not build an amount from a binary float: `0.1 + 0.2` is not `0.3`.
+
+```rust
+use traderspost::Decimal;
+
+let mut input = input;
+input.quantity = Some(Decimal::from(10).into());
+input.limit_price = Some("189.50".parse::<Decimal>()?.into());
 ```
 
 ## Streaming
 
-Real-time quotes, orders and positions need the `streaming` cargo feature, which adds the WebSocket library (`tokio-tungstenite`) and nothing else:
+Streaming gives you real-time **quotes, orders and positions** over WebSockets, as typed messages. It speaks the protocol of the
+[streaming guide](https://docs.traderspost.io/docs/developer-resources/public-api-streaming), and a stream only reads: it never places,
+changes or cancels an order. Decimals are strings, as everywhere in the SDK.
+
+The API has two endpoints, one for market data and one for trading, and the token needs the scope of each one you use:
+
+| Endpoint | Carries | Scope |
+|---|---|---|
+| market | `quotes` | `stream:market` |
+| trading | `orders` and `positions` | `stream:trading` |
+
+A **session** (`POST /v1/streaming/sessions`) lists the endpoints your token may use with one single-use **ticket** for each, the
+`accounts` it can carry (with the `channels` each may receive) and the `limits` of your plan. The SDK opens a session for every connection,
+connects each socket with its ticket, subscribes, and opens only the sockets your subscriptions need: quotes use the market endpoint,
+orders and positions the trading endpoint. A plan allows a few connections for each endpoint (the `limits` of the session say how many), and
+a newer connection beyond that closes the oldest with `4409`.
+
+Real-time streams need the `streaming` cargo feature, which adds the WebSocket library (`tokio-tungstenite`) and nothing else:
 
 ```toml
 [dependencies]
-traderspost = { git = "https://github.com/TradersPost/traderspost-rust", features = ["streaming"] }
+traderspost = { git = "https://github.com/TradersPost/traderspost-rust-sdk", features = ["streaming"] }
 ```
 
-`client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions (the two endpoints of the [streaming API](https://docs.traderspost.io/docs/developer-resources/public-api-streaming)). Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`). The token needs the `stream:market` or `stream:trading` scope.
+`client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions. Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`).
 
 ```rust
 use traderspost::streaming::{Endpoint, Event, Message, Subscription};
@@ -173,37 +455,102 @@ use traderspost::Client;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // The token is read from TRADERSPOST_TOKEN and needs the stream:market scope.
     let client = Client::builder().build()?;
 
-    // One stream for each endpoint: quotes on the market endpoint, orders and positions on the trading endpoint.
     let mut quotes = client.stream(Endpoint::Market).subscribe(Subscription::quotes(["AAPL", "MSFT"]).min_interval_ms(250)).connect()?;
-    let mut trading = client.stream(Endpoint::Trading).subscribe(Subscription::orders_and_positions()).connect()?;
 
-    loop {
-        tokio::select! {
-            Some(event) = quotes.next() => match event? {
-                Event::Message(Message::Quote(quote)) => println!("{} {}", quote.data.symbol, quote.data.last.as_deref().unwrap_or("-")),
-                Event::Reconnecting { reason, .. } => eprintln!("quotes: reconnecting: {reason}"),
-                _ => {}
-            },
-            Some(event) = trading.next() => match event? {
-                Event::Message(Message::Order(order)) => println!("order {} {}", order.data.symbol, order.data.status),
-                Event::Message(Message::Position(position)) => println!("position {} {}", position.data.symbol, position.data.quantity),
-                Event::Reconnecting { reason, .. } => eprintln!("trading: reconnecting: {reason}"),
-                _ => {}
-            },
-            else => break,
+    while let Some(event) = quotes.next().await {
+        match event {
+            Ok(Event::Message(Message::Quote(quote))) => println!("{} {}", quote.data.symbol, quote.data.last.as_deref().unwrap_or("-")),
+            Ok(Event::Reconnecting { reason, .. }) => eprintln!("reconnecting: {reason}"),
+            Ok(_) => {}
+            // The stream ends by itself only for an error that asking again cannot fix (a revoked token, a missing scope).
+            Err(error) => {
+                eprintln!("the stream ended: {error}");
+                break;
+            }
         }
     }
 
     quotes.close().await;
+
+    Ok(())
+}
+```
+
+Orders and positions are one stream on the trading endpoint. After every connect and reconnect it begins with snapshots of the state, which replace what you hold:
+
+```rust
+use traderspost::streaming::{Endpoint, Event, Message, SnapshotData, Subscription};
+use traderspost::Client;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // The token is read from TRADERSPOST_TOKEN and needs the stream:trading scope.
+    let client = Client::builder().build()?;
+
+    let mut trading = client.stream(Endpoint::Trading).subscribe(Subscription::orders_and_positions()).connect()?;
+
+    while let Some(event) = trading.next().await {
+        match event {
+            // After every (re)connect the state arrives as a snapshot: replace what you hold with it, do not merge it.
+            Ok(Event::Message(Message::Snapshot(snapshot))) => match &snapshot.data {
+                SnapshotData::Orders(orders) => println!("{} orders, part {} of {}", orders.len(), snapshot.part, snapshot.parts),
+                SnapshotData::Positions(positions) => println!("{} positions, part {} of {}", positions.len(), snapshot.part, snapshot.parts),
+                _ => {}
+            },
+            Ok(Event::Message(Message::Order(order))) => println!("order {} {}", order.data.symbol, order.data.status),
+            Ok(Event::Message(Message::Position(position))) => println!("position {} {}", position.data.symbol, position.data.quantity),
+            Ok(Event::Reconnecting { reason, .. }) => eprintln!("reconnecting: {reason}"),
+            Ok(_) => {}
+            // The stream ends by itself only for an error that asking again cannot fix (a revoked token, a missing scope).
+            Err(error) => {
+                eprintln!("the stream ended: {error}");
+                break;
+            }
+        }
+    }
+
     trading.close().await;
 
     Ok(())
 }
 ```
 
-A token whose only account is a TradersPost Paper account has a market-only session (no trading endpoint): the same quotes subscription works, and each quote is tagged with the Paper account's id (`quote.source.connection_account_id`). Take TradersPost's own market data feeds by name with `sources` (the ids are in `hello.sources`: `massive`, `traderspost`); naming only sources leaves `accounts` out of the subscribe:
+To read both in one task, `select!` over the two streams (`tokio::select! { Some(event) = quotes.next() => .., Some(event) = trading.next() => .. }`).
+
+An `Event` is a `Message` of the server (`Quote`, `Order`, `Position`, `Snapshot`, `AccountStatus`, `Hello`, `Goodbye`, ...) or a note that the client is reconnecting (`Event::Reconnecting { attempt, delay, reason }`). `Message` and every enum in it are `#[non_exhaustive]`: keep a `_` arm. A message type this version does not know, or cannot read, is `Message::Unrecognized(json)` with the JSON as it came, so a new server message never stops a stream, and an unknown enum value is `Unrecognized(raw)`. A frame that repeats a JSON key of a type it reads (two `symbol` in one quote) is unreadable too, because which value is meant is not for the SDK to guess: it is `Unrecognized`, with the last value of the repeated key. The ticket goes in the `Authorization` header with the subprotocol `traderspost.v1`.
+
+### Subscriptions
+
+A subscription names what to watch:
+
+- `quotes` take `symbols`, and optionally `min_interval_ms`: at most one quote of a symbol in that many milliseconds (the latest one).
+- `orders` and `positions` take the `accounts` to follow, and can be narrowed by asset class and, for orders, by event.
+- `accounts` is `"all"` (the default, accounts added later included) or a list of connection account ids.
+- `sources` are TradersPost's own market data feeds (`massive`, `traderspost`: the `hello` lists them) for `quotes`. They are not accounts,
+  they need no account at all, and naming only `sources` leaves `accounts` out.
+
+Every subscription is sent again after each reconnect, so you subscribe once. A subscription over the limits of your plan is refused.
+
+`Subscription::quotes(["AAPL"]).min_interval_ms(250).sources([..])` and `Subscription::orders_and_positions()` build one. Add and drop subscriptions of a running stream with `stream.control()` (`subscribe`, `unsubscribe`, `modify_symbols`, `resync`, `set_visible`); the control can be cloned and sent to other tasks.
+
+### TradersPost Paper accounts
+
+A TradersPost Paper account is an account like any other, and it **streams quotes only**: its `channels` are `["quotes"]`, there is no
+orders or positions stream for it, and naming it for them is refused by the gateway with `insufficient_scope`. A token whose only streamable
+account is a Paper account (with `stream:market`) therefore gets a **market-only session**: the market endpoint, no trading endpoint. Its
+quotes arrive tagged with the Paper account's id, for `accounts` `"all"` or for its id. `sources` stay available to name TradersPost's own
+feeds. For orders and positions, stream a broker account that carries them (a broker's own paper account works), or poll the REST API
+for the Paper account.
+
+A subscription to orders or positions on a session with no trading endpoint (the token lacks `stream:trading`, or none of its accounts
+carries orders and positions) is never retried: the stream ends at once, without connecting, with an error that says the session has no
+trading endpoint. A token with only `stream:trading` and no account that streams orders or positions has no session at all: the API
+answers `422` `no_streamable_accounts`.
+
+The same quotes subscription works on a market-only session, and each quote is tagged with the Paper account's id (`quote.source.connection_account_id`). Take TradersPost's own market data feeds by name with `sources` (the ids are in `hello.sources`: `massive`, `traderspost`); naming only sources leaves `accounts` out of the subscribe:
 
 ```rust
 use traderspost::streaming::{Endpoint, Subscription};
@@ -211,22 +558,69 @@ use traderspost::streaming::{Endpoint, Subscription};
 let mut quotes = client.stream(Endpoint::Market).subscribe(Subscription::quotes(["AAPL"]).sources(["massive"])).connect()?;
 ```
 
-An `Event` is a `Message` of the server (`Quote`, `Order`, `Position`, `Snapshot`, `AccountStatus`, `Hello`, `Goodbye`, ...) or a note that the client is reconnecting (`Event::Reconnecting { attempt, delay, reason }`: `attempt` counts from 1 since the last connection that stayed up, so attempt 1 is the first reconnect). Decimals are strings, as everywhere. `Message` and every enum in it are `#[non_exhaustive]`: keep a `_` arm. A message type this version does not know, or cannot read, is `Message::Unrecognized(json)` with the JSON as it came, so a new server message never stops a stream, and an unknown enum value is `Unrecognized(raw)`.
+`client.stream(Endpoint::Trading)` ends with `StreamError::Session` wrapping `Error::Config` ("the session has no trading endpoint") when the token has no trading stream endpoint; the `422 no_streamable_accounts` of a token with only `stream:trading` comes as `StreamError::Session` too, and `Error::code()` of its error is `no_streamable_accounts`.
 
-The client does the work of staying connected, so your loop only reads:
+### Staying connected
 
-- **A new session for every connection**, because a ticket works once; the ticket goes in the `Authorization` header with the subprotocol `traderspost.v1`, and is never in a log line or an error message.
-- **It subscribes after `hello`, and again after every reconnect.** Add and drop subscriptions of a running stream with `stream.control()` (`subscribe`, `unsubscribe`, `modify_symbols`, `resync`, `set_visible`); the control can be cloned and sent to other tasks.
-- **It notices a dead connection**: a JSON `ping` every 20 seconds, and 60 seconds with nothing received reconnect.
-- **It renews the session** three minutes before it ends (`reauthorize` with a new session's ticket), without dropping the stream.
-- **It reconnects with a back-off**: 1 second doubling to 30 seconds, plus up to a second of jitter, starting again after a connection that stayed up 30 seconds. It waits what `goodbye.reconnect_after_ms` (plus jitter) or the `Retry-After` of a refused session or handshake say, and never less than half a second or the back-off base, even after a clean close or a `0` from the server, so a server that closes at once cannot make a tight loop. A reconnect is one session request (a 429 or 503 waits its `Retry-After` first), and a session renewal that fails is asked again after 10 seconds doubling to 2 minutes, not at all after a refusal asking again cannot fix. Closing the stream ends the wait at once.
-- **It stops** where retrying cannot help, with the reason as the last item of the stream: `StreamError::AccessRemoved` (`4403`), `Protocol` (`4400`), `Idle` (`4410`), and `Session` or `Handshake` for a refusal asking again cannot fix (a client error other than 408 and 429: a revoked token, a missing scope, no streamable account). A handshake refused with a 401 gets one retry with a fresh session; a second 401 in a row ends the stream, and a connection that reached `hello` gives the retry back. `StreamError::Replaced` (`4409`, a newer connection took over) is not reconnected unless you set `reconnect_on_replaced(true)`, because two programs that both reconnect would replace each other forever.
+You read messages; the stream does the rest, for each socket on its own:
 
-Events wait in a queue of 256 (`queue_capacity(..)`). When it is full the client stops reading the socket until you read: nothing is dropped, and a consumer that stays behind is handled by the server, which then sends only the latest quote of each symbol and finally closes the socket (`4509`), after which the client reconnects and the snapshots bring you up to date. `stream.close().await` stops the stream and waits for the socket to close; it can be called twice, and dropping the stream does the same without waiting. Neither leaves a task or a socket behind.
+- **A new session for every connection**, because a ticket works once. It connects with the subprotocol `traderspost.v1` and the ticket,
+  waits for `hello`, and subscribes. The market and the trading socket that connect together share one session request (it holds a ticket
+  for each endpoint); a reconnect always opens a session of its own.
+- **It notices a dead connection**: a `ping` every 20 seconds, and 60 seconds with nothing received end the socket and reconnect.
+- **It renews the session** (about 15 minutes long) with `reauthorize` three minutes before it ends, using a new session's ticket, without
+  dropping the socket. A renewal that fails is not asked again at once: the socket ends with its session and the reconnect opens the next.
+- **It reconnects with a back-off**: before attempt `n` it waits `min(30 s, 1 s * 2^n)` plus up to a second of jitter, and starts again
+  from the first wait only after a connection stayed up for 30 seconds. It never waits less than one second, even after a clean
+  close, a `goodbye` of 0 ms or a `Retry-After` of 0, so a server that closes at once cannot make a tight loop. `goodbye.reconnect_after_ms`
+  (with jitter) and the `Retry-After` of a refused session or handshake (seconds or a date, honored in full up to an hour) can only make the
+  wait longer. Closing the stream ends a wait at once.
+- **It tells you what it does**: every SDK reports a reconnect in its own messages, so a stream that cannot connect is never silent.
+
+Delivery is at most once and there is no replay. After every reconnect the trading stream begins with new **snapshots** of orders and
+positions: replace what you hold with a snapshot, do not merge it (a large state arrives in chunks that share a `seq`). Quotes have no
+snapshots: the next quote replaces the last. Each order and position event carries a `seq` that rises by one for each account and stream,
+so a `seq` that skips means you missed something: ask for new snapshots.
+
+`Event::Reconnecting { attempt, delay, reason }`: `attempt` counts from 1 since the last connection that stayed up, so attempt 1 is the first reconnect. Add `stream.control().resync(..)` to ask for new snapshots after a gap in `seq`. A reconnect is one session request (a 429 or 503 waits its `Retry-After` first). A session renewal that fails is reported as `Event::RenewalFailed { reason }` and not asked again: the socket ends with its session and the reconnect opens the next.
+
+### Close codes and refusals
+
+| Close | Means | The stream |
+|---|---|---|
+| `4403` | access removed (a revoked token, a lost scope) | stops with an error, no retry |
+| `4400` | protocol error | stops with an error, no retry |
+| `4410` | idle: nothing subscribed, or no ping answered | ends that endpoint for good |
+| `4409` | a newer connection of yours replaced this one | ends that endpoint, unless you ask to reconnect: two programs that share a token would otherwise replace each other for ever |
+| any other (`1006`, `4401`, `4408`, `4429`, `4500`, `4503`, `4509`...) | the connection ended | reconnects with the back-off, new session |
+
+A session the API refuses with any 4xx but 408 and 429 (a revoked token, a missing scope, streaming not enabled, no streamable account),
+and a WebSocket handshake refused with such a 4xx, end the stream with that error: asking again gets the same answer. A 429, a 5xx, a
+refused connection and a lost one are waited out and tried again. The one exception is a handshake refused with `401` (an expired or used
+ticket): it gets one more try with a fresh session, a second `401` in a row ends the stream, and a connection that reached `hello` gives the
+retry back.
+
+The stream ends with the reason as its last item: `StreamError::AccessRemoved` (`4403`), `Protocol` (`4400`), `Idle` (`4410`), and `Session` or `Handshake` for a refusal asking again cannot fix (a client error other than 408 and 429, 425 too for a session: a revoked token, a missing scope, no streamable account). `StreamError::Replaced` (`4409`) is not reconnected unless you set `reconnect_on_replaced(true)`.
+
+### Slow readers
+
+Quotes are conflated by design: you get the latest quote of a symbol, not every tick (ticks of one symbol within about 16 ms arrive as the
+latest, and `min_interval_ms` paces them further). Between the socket and your code there is a bounded queue of 256 messages.
+Orders, positions and snapshots are never dropped silently. A reader that stays far behind is handled by the server, which sends only the latest quote
+of each symbol and, at a backlog of about 2 MiB, closes the socket with `4509`; the stream reconnects and the snapshots bring you up to date.
+
+Events wait in a queue of 256 (`queue_capacity(..)`). When it is full the client stops reading the socket until you read: nothing is dropped.
+
+### Closing
+
+Close the stream when you are done: it closes the sockets with `1000`, ends every wait and releases its tasks or threads. Closing it twice
+is safe. A ticket or a token is never written to an error message, a message or a log.
+
+`stream.close().await` stops the stream and waits for the socket to close; it can be called twice, and dropping the stream does the same without waiting. Neither leaves a task or a socket behind.
 
 ### Another gateway and your own connector
 
-`gateway_url(..)` makes the streams connect to a relay or a local gateway instead of the address the session gives; see [Trusting a private certificate authority](#trusting-a-private-certificate-authority) for its certificate. For anything else (a pinned certificate, a proxy, a transport that is not a WebSocket), implement `Connector` (which opens a `Socket`) and give it to `connector(..)`; `session_source(..)` takes a `SessionSource` that answers the tickets from somewhere else than the API. The traits use the `async-trait` macro so that a stream can hold them as trait objects. The crate re-exports the macro, so you need no dependency of your own on it:
+`gateway_url(..)` makes the streams connect to a relay or a local gateway instead of the address the session gives (its path, if it has one, is the prefix of the stream path: `https://proxy.example/tp` reaches `wss://proxy.example/tp/stream/market`); see [Trusting a private certificate authority](#trusting-a-private-certificate-authority) for its certificate. For anything else (a pinned certificate, a proxy, a transport that is not a WebSocket), implement `Connector` (which opens a `Socket`) and give it to `connector(..)`; `session_source(..)` takes a `SessionSource` that answers the tickets from somewhere else than the API. The traits use the `async-trait` macro so that a stream can hold them as trait objects. The crate re-exports the macro, so you need no dependency of your own on it:
 
 ```rust
 use traderspost::streaming::{async_trait, ConnectError, ConnectRequest, Connector, Frame, Socket, SocketError};
@@ -342,103 +736,19 @@ The stream's WebSocket library (`tokio-tungstenite`) is not part of the public A
 
 See the [streaming guide](https://docs.traderspost.io/docs/developer-resources/public-api-streaming) for the protocol, the close codes and the limits of a plan, and [Stream messages](https://docs.traderspost.io/docs/developer-resources/public-api-reference/streaming) for every message.
 
-
-## Errors
-
-Every call answers `Result<T, traderspost::Error>`, one type for the whole client:
-
-- `Error::Api(ApiError)`: the API answered with a problem. `status`, `code` (the stable name: `not_found`, `validation_failed`, `rate_limited`, ...), `message` (the problem's `detail`), `problem` (the whole body, with `errors` for a 422), `body` (the answer as text), `request_id` (quote it to support), `retry_after`, `idempotency_key` (what a write was sent with), `outcome_unknown` (see below), `idempotency_key_kept`, `retryable` (an advisory hint) and all the `headers`. The `Display` of a 422 names the fields (`422 validation_failed: ... (quantity: Must be positive.)`).
-- `Error::Transport { timeout, outcome_unknown, idempotency_key, .. }`: no answer, the connection failed (`ErrorKind::Connection`) or the deadline passed (`ErrorKind::Timeout`). The message has the causes (`error sending request: ... Connection refused`) and `source()` is the cause.
-- `Error::Decode { .. }`: the answer could not be read.
-- `Error::Config(..)`: the client is not set up right (no token, a bad option), and `Error::InvalidArgument(..)`: an argument of the call is not usable (nothing was sent). Both are outside the API branch: `error.api()` is `None`.
-
-`error.kind()` answers an `ErrorKind` (`BadRequest` for 400, `Authentication` for 401, `PaymentRequired` for 402, `Permission` for 403 (with `required_scopes()`), `NotFound`, `Conflict`, `Validation` for 422, `RateLimit`, `Server` for 5xx, `Other` for any other status such as 405, 410 or 413, with the status kept, and `Connection`, `Timeout`, `Decode`, `Config`, `InvalidArgument`), with `is_authentication()`, `is_not_found()`, `is_validation()`, `is_rate_limit()` and so on, and `status()`, `code()`, `request_id()`, `retry_after()`, `headers()`, `body()`, `idempotency_key()`, `retryable()` (an advisory hint: the SDK never retries; see [Retries and idempotency](#retries-and-idempotency)), `outcome_unknown()`, `required_scopes()`, `is_timeout()` and `is_idempotency_in_progress()`. The message of an error never contains headers or the body, only the status, the code and the detail.
-
-```rust
-match client.strategies().enable("strategy-id").send().await {
-    Ok(enabled) => println!("enabled: {}", enabled.enabled),
-    Err(error) if error.is_not_found() => println!("no such strategy"),
-    Err(error) if error.is_validation() => {
-        for field in error.field_errors() {
-            println!("{}: {}", field.field, field.message);
-        }
-    }
-    Err(error) if error.is_rate_limit() => println!("wait {:?}", error.retry_after()),
-    Err(error) if error.is_authentication() => println!("check the token"),
-    Err(error) => return Err(error),
-}
-```
-
-## Retries and idempotency
-
-**The SDK never retries a call: handle a failure yourself.** One call is one request: no repeat, no backoff, no sleeping on `Retry-After`. It is yours to decide whether to repeat it, when, and how many times.
-
-Every write (`POST`, `PUT`, `PATCH`, `DELETE`) is sent with an `Idempotency-Key`: a random UUID for the call, or yours with `.idempotency_key("key")` on the builder:
-
-```rust
-client.orders().create("account-id", input).idempotency_key("signal-4711").send().await?;
-```
-
-The error of a failed call has what you need to decide: `status()`, all the `headers()`, the parsed `problem()` and the raw `body()`, `request_id()`, `retry_after()` (a `Duration` from `Retry-After` in seconds or as an HTTP date, `None` when it is absent), and for a write the `idempotency_key()` it was sent with, also on a connection or timeout error, whose cause is `source()`. Repeat a write with that same key (`.idempotency_key(key)`) so the API does not do it twice: a repeat with the key gets the first answer back.
-
-`error.outcome_unknown()` is true only for a **write** that may have been applied, with no definitive answer: a timeout, a lost connection or a stalled body after the request was sent, a 408, a bare 502, 503 or 504 (a 503 without `Retry-After`, or one that says `outcome_unknown` or `Idempotency-Key-Kept: true`). It is never true for a read, for a 4xx other than 408, or for a failure before the request was sent, and never together with `retryable()`. For placing, modifying or cancelling an order and closing a position, **any 5xx (500, 502, 503 with or without `Retry-After`, 504, ...) and a 408** is always unknown and never retryable, whatever `Retry-After` or the body say: the server cannot tell whether the order reached the broker. When `outcome_unknown` is true the call may have been applied: read the state, or repeat it with the same idempotency key; never repeat it with a new key.
-
-`error.retryable()` is an **advisory hint** only, true where repeating the same call (with the same key for a write) is safe:
-
-- A **read** (`GET`): after a 429, 502, 503 or 504, and when there was no answer (a connection failure, a reset, a timeout).
-- A **write**: only after a 429, after a 503 that carries `Retry-After` (and does not say `outcome_unknown` or `Idempotency-Key-Kept: true`), and after a connection that failed before the request was sent.
-- Placing, modifying or cancelling an order (or all of them), and closing a position or all of them: only after a 429 (the API's own rate limit, nothing reached the broker) and after a connection that failed before the request was sent. Never after a 503.
-- It is false for a write after a bare 502, 503 or 504, a timeout, a reset or a body that stalled (it may have been applied: read the state, then decide; a missed order is better than a duplicate one), and for every other 4xx.
-
-```rust
-use std::time::Duration;
-
-// The SDK sent the call once. Here the caller decides: wait what the API asked, then repeat the write with the same key.
-match client.strategies().enable("strategy-id").send().await {
-    Ok(enabled) => println!("enabled: {}", enabled.enabled),
-    Err(error) if error.is_rate_limit() && error.retryable() => {
-        let wait = error.retry_after().unwrap_or(Duration::from_secs(1));
-        let key = error.idempotency_key().unwrap_or_default().to_owned();
-
-        tokio::time::sleep(wait).await;
-        client.strategies().enable("strategy-id").idempotency_key(key).send().await?;
-    }
-    Err(error) => return Err(error),
-}
-```
-
-## Options of one call
-
-Every call takes the same options, in every TradersPost SDK: a request has `.options(CallOptions)`, and an operation without optional parameters has a `*_with_options(.., CallOptions)` twin (it answers the `Response` with the metadata). `CallOptions` has `timeout` (the deadline of this call, headers and body, instead of the client's), `idempotency_key` (a write; the `.idempotency_key(..)` of the request wins; ignored on a read), `header(name, value)` (a trace id; it never replaces `Authorization`, `Content-Type`, `Accept` or `Idempotency-Key`, and a header that is not valid fails the call with `Error::InvalidArgument` before anything is sent) and `on_response` (a callback with the status, the headers and the request id of the final answer, a success or an error). **Cancellation is dropping the future** (a `tokio::select!` that lost, `tokio::time::timeout`, an aborted task). There is no `max_retries`: the SDK never retries.
-
-```rust
-use std::time::Duration;
-use traderspost::CallOptions;
-
-let options = CallOptions::new()
-    .timeout(Duration::from_secs(5))
-    .header("x-trace-id", "abc-123")
-    .on_response(|info| println!("{} {:?}", info.status, info.request_id));
-
-let strategies = client.strategies().list().options(options.clone()).send().await?;
-let account = client.account().get_with_options(options).await?;
-```
-
-## Decimals
-
-Money, quantities and prices are strings on the wire and stay strings in the answers, so nothing is rounded. `traderspost::Decimal` is a newtype over `String` (no extra crate): `"10.50".parse::<Decimal>()?` (it writes `1.5e3` out as `1500`, never in scientific notation, and `-0` as `0`), `Decimal::from(10)` for an integer, `Display`, `From<&str>`, and `.into()` for a field. There is no float constructor.
-
-```rust
-use traderspost::Decimal;
-
-let mut input = input;
-input.quantity = Some(Decimal::from(10).into());
-input.limit_price = Some("189.50".parse::<Decimal>()?.into());
-```
-
 ## Testing your code
 
-Code that takes a `Client` is tested against a stub server: `base_url` points the client at it, and no network is used. Or keep what your application needs in a trait of your own, and give it a fake in tests (`+ Send` on the future lets `tokio::spawn` use it):
+Code that uses the SDK is tested without a network, at one of two levels:
+
+- **Put a double in place of the client**, or of the one group of calls your code uses, and the test decides what each call answers.
+- **Keep the real client and replace its transport**: `base_url` points the client at a stub server you run in the test. The SDK's own code (decoding, errors, `retryable`, `outcome_unknown`) then
+  runs against the answers you script, and nothing leaves the process.
+
+Whichever you use, a good test double never reaches the network (a test needs no real token: any non-empty string builds a client); answers the
+calls the test scripted and fails on any other, so a test never reaches the network by accident; and can answer a call with a failure built the way the
+SDK builds one (a status, a code, `retry after`, the `retryable` and `outcome_unknown` advice), so the code that handles a failure is tested too. The SDK never retries, so a scripted failure is one call: a test of your own retry counts the calls itself.
+
+Keep what your application needs in a trait of your own, and give it a fake in tests (`+ Send` on the future lets `tokio::spawn` use it):
 
 ```rust
 trait Trading {
@@ -470,16 +780,36 @@ mod tests {
 }
 ```
 
-## Versioning
+To test code that reads a stream there is a fake gateway: see "Testing a stream" under Streaming.
 
-The crate follows [semantic versioning](https://semver.org). While the version is `0.x`, a minor version may change the API; the API itself is versioned in the path (`/v1`). The error enums are `#[non_exhaustive]`: keep a wildcard arm.
+To test against the real API, use a TradersPost Paper account and a token made with the **Paper trading** preset.
 
 ## Safe trading
 
-- Preview a write before you send it with its `preview_` method.
-- Orders and other writes carry an `Idempotency-Key` automatically: the same key and request answers the first result and places nothing twice.
-- Decimal amounts (quantities, prices) are **strings**, so nothing is rounded on the way.
-- Errors are `application/problem+json` (RFC 9457) with a stable `code`.
+- **Preview a write before you send it.** An operation that can be previewed has a `preview` twin that changes nothing and answers
+  what the write would do (`preview_create` next to `create`); see [Dry runs](#dry-runs).
+- **Send your own idempotency key on every order you may repeat.** Every write carries an `Idempotency-Key`: a random one the client
+  makes, or yours (`.idempotency_key("signal-4711")` on the request builder). The same key and the same request answer the first result and place nothing
+  twice (the API keeps a key for 24 hours), so a program that restarts after an unknown outcome repeats the order with the key it
+  used. A new call with a new key is a new order.
+- **Decimal amounts (quantities, prices) are strings**, so nothing is rounded on the way; see [Decimals](#decimals).
+- **Errors are `application/problem+json`** (RFC 9457) with a stable `code` (the `code` of `ApiError`): switch on it, never on
+  the message.
+- **The SDK never retries a call.** It sends each call once; the `retryable` and `outcome_unknown` flags of an error are advice for you to act
+  on, spelled as the language does (see [Retries and idempotency](#retries-and-idempotency)).
+
+## Versioning
+
+The SDK follows [semantic versioning](https://semver.org): a patch release never changes the API. While it is in preview (`0.x`) a
+minor version may change the API, so pin the minor version you use; every release is listed in the releases of the repository.
+
+The API it talks to is versioned in the path (`/v1`), and a new version of this SDK never changes what `/v1` does. `/v1` changes only
+in ways that keep working code working: a new member in an answer and a new value of an enumeration are not breaking changes, so the SDK
+reads them instead of failing.
+
+An enum answers `Unrecognized(raw)` for a value this version does not know, and sends the raw value back as it is. The error enums are `#[non_exhaustive]`: keep a wildcard arm.
+
+The version is in the User-Agent (`traderspost-rust/<version>`) and is the `version` of the crate.
 
 ## Documentation
 
