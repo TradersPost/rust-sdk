@@ -24,6 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # A warning fails every build and test build of the pinned 1.89, so none comes back unseen; stable and beta float, so a lint
+      # a new release adds is not a regression here and they do not fail on warnings. Dependencies are exempt: cargo caps their lints.
+      RUSTFLAGS: ${{ matrix.toolchain == '1.89' && '-D warnings' || '' }}
       # No incremental state and a lean debug profile: smaller caches and faster builds, with the same checks.
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -58,7 +61,7 @@ jobs:
       - name: Start the contract mock of the TradersPost API
         run: |
           nohup node contract/server.js 8089 > mock.log 2>&1 &
-          for i in $(seq 1 50); do
+          for _ in $(seq 1 50); do
             curl -sf http://127.0.0.1:8089/__requests > /dev/null && exit 0
             sleep 0.2
           done

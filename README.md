@@ -165,7 +165,7 @@ Real-time quotes, orders and positions need the `streaming` cargo feature, which
 traderspost = { git = "https://github.com/TradersPost/traderspost-rust", features = ["streaming"] }
 ```
 
-`client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions (the two endpoints of the [streaming API](public-api-streaming.md)). Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`). The token needs the `stream:market` or `stream:trading` scope.
+`client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions (the two endpoints of the [streaming API](https://docs.traderspost.io/docs/developer-resources/public-api-streaming)). Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`). The token needs the `stream:market` or `stream:trading` scope.
 
 ```rust
 use traderspost::streaming::{Endpoint, Event, Message, Subscription};
@@ -332,7 +332,7 @@ async fn relay(client: traderspost::Client, clients: tokio::sync::broadcast::Sen
 
 The stream's WebSocket library (`tokio-tungstenite`) is not part of the public API: a program that also depends on another version of it (axum's WebSocket support, for instance) has two in its tree, which is harmless.
 
-See the [streaming guide](public-api-streaming.md) for the protocol, the close codes and the limits of a plan, and [Stream messages](public-api-reference/streaming.md) for every message.
+See the [streaming guide](https://docs.traderspost.io/docs/developer-resources/public-api-streaming) for the protocol, the close codes and the limits of a plan, and [Stream messages](https://docs.traderspost.io/docs/developer-resources/public-api-reference/streaming) for every message.
 
 
 ## Errors
