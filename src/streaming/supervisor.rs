@@ -18,7 +18,7 @@ use super::socket::{ConnectRequest, Connector, Frame, Socket};
 use super::subscription::{Endpoint, Subscription};
 use super::time::parse_millis;
 use super::{Event, StreamError};
-use crate::{Client, Error};
+use crate::{models, Client, Error};
 
 /// The shortest wait before any reconnect, whatever the back-off setting, `Retry-After` or `goodbye.reconnect_after_ms` say (a `0`
 /// is not a request to reconnect in a tight loop).
@@ -55,19 +55,30 @@ pub trait SessionSource: Send + Sync + 'static {
 
 pub(crate) struct ApiSessions(pub(crate) Client);
 
+/// The ticket of `endpoint` in a session, or the reason the session has none. The session answers an endpoint only for a scope the
+/// token has, and a `trading` endpoint only when an account carries orders and positions; a token of `stream:market` alone, or one whose
+/// only account is a TradersPost Paper account (quotes only), gets a market endpoint and no trading endpoint.
+fn ticket_of(client: &Client, endpoint: Endpoint, session: models::StreamingSession) -> Result<Ticket, Error> {
+    let found = match endpoint {
+        Endpoint::Market => session.endpoints.market,
+        Endpoint::Trading => session.endpoints.trading,
+    };
+
+    match found {
+        Some(found) => Ok(Ticket { url: client.gateway_address(&found.url)?, ticket: found.ticket, subprotocol: session.subprotocol }),
+        None => Err(Error::Config(match endpoint {
+            Endpoint::Market => "the session has no market endpoint: the token needs the stream:market scope".to_owned(),
+            Endpoint::Trading => "the session has no trading endpoint: the token lacks the stream:trading scope, or none of its accounts carries orders and positions (TradersPost Paper carries quotes only; a broker's own paper account streams orders), so poll them over REST".to_owned(),
+        })),
+    }
+}
+
 #[async_trait]
 impl SessionSource for ApiSessions {
     async fn open(&self, endpoint: Endpoint) -> Result<Ticket, Error> {
         let session = self.0.streaming().open().send().await?;
-        let found = match endpoint {
-            Endpoint::Market => session.endpoints.market,
-            Endpoint::Trading => session.endpoints.trading,
-        };
 
-        match found {
-            Some(found) => Ok(Ticket { url: self.0.gateway_address(&found.url)?, ticket: found.ticket, subprotocol: session.subprotocol }),
-            None => Err(Error::Config(format!("the token cannot open the {} endpoint: it needs the stream:{} scope", endpoint.as_str(), endpoint.as_str()))),
-        }
+        ticket_of(&self.0, endpoint, session)
     }
 }
 
@@ -632,6 +643,47 @@ mod tests {
         }
 
         Error::Api(Box::new(ApiError::from_parts(status, headers, br#"{"type":"about:blank","title":"x","status":0,"code":"x"}"#)))
+    }
+
+    /// What `POST /v1/streaming/sessions` answers for a token whose only account is a TradersPost Paper account: the account is listed
+    /// with the `quotes` channel only, and only the market endpoint is open.
+    fn market_only_session() -> crate::models::StreamingSession {
+        serde_json::from_value(json!({
+            "subprotocol": "traderspost.v1",
+            "endpoints": { "market": { "url": "wss://api.traderspost.io/stream/market", "ticket": "t-market", "expires_at": "2026-01-02T15:05:00Z" } },
+            "accounts": [{ "connection_account_id": "paper-1", "mode": "paper", "broker_slug": "traderspost", "platform_broker_slug": "traderspost", "name": "Paper", "channels": ["quotes"] }],
+            "limits": { "max_connections": 2, "max_subscriptions": 25, "max_symbols": 100, "max_message_bytes": 16384 }
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_paper_only_session_with_no_trading_endpoint_gives_the_market_ticket_and_a_clear_error_for_trading() {
+        let client = Client::builder().token("test-token").build().unwrap();
+
+        let session = market_only_session();
+        assert_eq!(session.accounts.len(), 1, "the Paper account is listed");
+        let ticket = super::ticket_of(&client, Endpoint::Market, session).unwrap();
+        assert_eq!(ticket.url, "wss://api.traderspost.io/stream/market");
+        assert_eq!(ticket.ticket, "t-market");
+        assert_eq!(ticket.subprotocol, "traderspost.v1");
+
+        let error = super::ticket_of(&client, Endpoint::Trading, market_only_session()).unwrap_err();
+        let Error::Config(message) = &error else { panic!("{error:?}") };
+        assert!(message.contains("no trading endpoint") && message.contains("none of its accounts carries orders and positions") && !message.contains("cannot stream"), "{message}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_trading_stream_with_no_trading_endpoint_ends_with_a_session_error_and_does_not_retry() {
+        let client = Client::builder().token("test-token").build().unwrap();
+        let gateway = FakeGateway::new();
+        let session = market_only_session();
+        gateway.fail_next_session(super::ticket_of(&client, Endpoint::Trading, session).unwrap_err());
+        let mut handle = gateway.apply(client.stream(Endpoint::Trading)).subscribe(Subscription::orders_and_positions()).connect().unwrap();
+
+        assert!(matches!(handle.next().await, Some(Err(StreamError::Session(Error::Config(_))))));
+        assert!(handle.next().await.is_none(), "the stream ended");
+        assert_eq!(gateway.sessions_opened(), 0, "it did not reconnect");
     }
 
     fn stream(gateway: &FakeGateway) -> StreamHandle {

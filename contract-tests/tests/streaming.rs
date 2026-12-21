@@ -260,6 +260,76 @@ async fn it_connects_with_the_subprotocol_and_the_ticket_and_subscribes_after_he
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_market_only_session_streams_quotes_of_the_paper_account() {
+    let mut rig = Rig::new();
+    let mut stream = rig.builder(Endpoint::Market).subscribe(Subscription::quotes(["AAPL"])).connect().unwrap();
+    let mut peer = rig.peer().await;
+
+    // The hello of a session whose only account is a TradersPost Paper account: it is listed, with the quotes channel only.
+    peer.send(&json!({
+        "type": "hello", "ts": HELLO_TS, "protocol": "traderspost.stream.v1", "session_id": "ses_1", "expires_at": HELLO_EXPIRES,
+        "heartbeat_interval_ms": 25000, "limits": { "max_subscriptions": 25, "max_symbols": 100, "max_message_bytes": 16384 },
+        "accounts": [{ "connection_account_id": "paper-1", "mode": "paper", "broker_slug": "traderspost", "platform_broker_slug": "traderspost", "channels": ["quotes"] }],
+        "sources": [{ "source": "massive", "channels": ["quotes"] }, { "source": "traderspost", "channels": ["quotes"] }]
+    }));
+    let Message::Hello(hello) = next_message(&mut stream).await else { panic!("hello first") };
+    assert_eq!(hello.accounts.len(), 1);
+    assert_eq!(hello.accounts[0].connection_account_id, "paper-1");
+    assert_eq!(hello.accounts[0].broker_slug, "traderspost");
+    assert_eq!(hello.accounts[0].channels.len(), 1, "a Paper account carries quotes only");
+
+    // `accounts` defaults to all, so it is left out of the command.
+    let subscribe = peer.command("subscribe").await;
+    assert_eq!(subscribe, json!({ "op": "subscribe", "id": "s1", "channels": ["quotes"], "symbols": ["AAPL"] }));
+
+    peer.send(&json!({ "type": "subscribed", "ts": HELLO_TS, "id": "s1", "subscription_id": "sub_1", "channels": ["quotes"], "accounts": [{ "connection_account_id": "paper-1", "mode": "paper", "broker_slug": "traderspost", "platform_broker_slug": "traderspost", "state": "active" }], "sources": [] }));
+    let Message::Subscribed(subscribed) = next_message(&mut stream).await else { panic!("subscribed") };
+    assert_eq!(subscribed.accounts.len(), 1);
+
+    peer.send(&json!({
+        "type": "quote", "ts": "2026-01-02T15:04:07Z", "subscriptions": ["sub_1"],
+        "source": { "connection_account_id": "paper-1", "mode": "paper", "broker_slug": "traderspost", "platform_broker_slug": "traderspost" },
+        "data": { "symbol": "AAPL", "asset_class": "us_equity", "bid": "189.10", "ask": "189.12", "last": "189.11", "mark": null, "quoted_at": "2026-01-02T15:04:07Z", "status": "realtime", "source": null }
+    }));
+    let Message::Quote(quote) = next_message(&mut stream).await else { panic!("quote") };
+    assert_eq!(quote.data.symbol, "AAPL");
+    assert_eq!(quote.source.connection_account_id.as_deref(), Some("paper-1"));
+
+    stream.close().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_subscription_naming_only_sources_streams_quotes_of_a_feed() {
+    let mut rig = Rig::new();
+    let mut stream = rig.builder(Endpoint::Market).subscribe(Subscription::quotes(["AAPL"]).sources(["massive"])).connect().unwrap();
+    let mut peer = rig.peer().await;
+
+    peer.send(&hello());
+    let Message::Hello(hello) = next_message(&mut stream).await else { panic!("hello first") };
+    assert_eq!(hello.sources[0].source, "massive");
+
+    // Naming only sources leaves `accounts` out of the command.
+    let subscribe = peer.command("subscribe").await;
+    assert_eq!(subscribe, json!({ "op": "subscribe", "id": "s1", "channels": ["quotes"], "symbols": ["AAPL"], "sources": ["massive"] }));
+
+    peer.send(&json!({ "type": "subscribed", "ts": HELLO_TS, "id": "s1", "subscription_id": "sub_1", "channels": ["quotes"], "accounts": [], "sources": [{ "source": "massive", "state": "active" }] }));
+    let Message::Subscribed(subscribed) = next_message(&mut stream).await else { panic!("subscribed") };
+    assert!(subscribed.accounts.is_empty());
+    assert_eq!(subscribed.sources[0].source, "massive");
+
+    peer.send(&json!({
+        "type": "quote", "ts": "2026-01-02T15:04:07Z", "subscriptions": ["sub_1"],
+        "source": { "source": "massive" },
+        "data": { "symbol": "AAPL", "asset_class": "us_equity", "bid": "189.10", "ask": "189.12", "last": "189.11", "mark": null, "quoted_at": "2026-01-02T15:04:07Z", "status": "realtime", "source": "massive" }
+    }));
+    let Message::Quote(quote) = next_message(&mut stream).await else { panic!("quote") };
+    assert_eq!(quote.source.source.as_deref(), Some("massive"));
+    assert!(quote.source.connection_account_id.is_none());
+
+    stream.close().await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn it_types_orders_positions_and_snapshots_and_keeps_what_it_does_not_know() {
     let mut rig = Rig::new();
     let mut stream = rig.builder(Endpoint::Trading).subscribe(Subscription::orders_and_positions()).connect().unwrap();

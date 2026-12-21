@@ -29,7 +29,7 @@ Every call sends `Authorization: Bearer <token>`. A token is one of:
 A token acts for one account and carries the scopes it was given. Live trading needs `write:trading:live`; the default scopes
 cover reading, configuration and paper trading. Keep tokens out of source control: the client reads `TRADERSPOST_TOKEN` from the environment.
 
-> **Streaming needs a broker account that can stream.** A **TradersPost Paper** account cannot stream: it is not in the streaming session. With only that account, opening a stream ends with `StreamError::Session` carrying `422 no_streamable_accounts` ("none of the broker accounts of this account can stream"). Connect a broker account (a broker's own paper account, such as Alpaca Paper, streams), or poll the orders and positions of the paper account over REST. See the [streaming guide](https://docs.traderspost.io/docs/developer-resources/public-api-streaming).
+> **A TradersPost Paper account streams quotes, not orders or positions.** It is an account like any other in the streaming session, with `channels: ["quotes"]` only: its quotes arrive tagged with its `connection_account_id`, for `accounts` `"all"` or when you name it. A token whose only streamable account is a Paper account gets a market-only session. Orders and positions need a broker account that streams (a broker's own paper account, such as Alpaca Paper, does): naming a Paper account for them is refused with `insufficient_scope`, `client.stream(Endpoint::Trading)` ends with `StreamError::Session` wrapping `Error::Config` when the session has no trading endpoint, and you can poll them over REST. A token with only `stream:trading` and no account that streams orders gets `422 no_streamable_accounts`. See the [streaming guide](https://docs.traderspost.io/docs/developer-resources/public-api-streaming).
 
 ## Quick start
 
@@ -165,7 +165,7 @@ Real-time quotes, orders and positions need the `streaming` cargo feature, which
 traderspost = { git = "https://github.com/TradersPost/traderspost-rust", features = ["streaming"] }
 ```
 
-`client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions (the two endpoints of the [streaming API](public-api-streaming.md)). Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`). The token needs the `stream:market` or `stream:trading` scope.
+`client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions (the two endpoints of the [streaming API](https://docs.traderspost.io/docs/developer-resources/public-api-streaming)). Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`). The token needs the `stream:market` or `stream:trading` scope.
 
 ```rust
 use traderspost::streaming::{Endpoint, Event, Message, Subscription};
@@ -201,6 +201,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
+```
+
+A token whose only account is a TradersPost Paper account has a market-only session (no trading endpoint): the same quotes subscription works, and each quote is tagged with the Paper account's id (`quote.source.connection_account_id`). Take TradersPost's own market data feeds by name with `sources` (the ids are in `hello.sources`: `massive`, `traderspost`); naming only sources leaves `accounts` out of the subscribe:
+
+```rust
+use traderspost::streaming::{Endpoint, Subscription};
+
+let mut quotes = client.stream(Endpoint::Market).subscribe(Subscription::quotes(["AAPL"]).sources(["massive"])).connect()?;
 ```
 
 An `Event` is a `Message` of the server (`Quote`, `Order`, `Position`, `Snapshot`, `AccountStatus`, `Hello`, `Goodbye`, ...) or a note that the client is reconnecting (`Event::Reconnecting { attempt, delay, reason }`: `attempt` counts from 1 since the last connection that stayed up, so attempt 1 is the first reconnect). Decimals are strings, as everywhere. `Message` and every enum in it are `#[non_exhaustive]`: keep a `_` arm. A message type this version does not know, or cannot read, is `Message::Unrecognized(json)` with the JSON as it came, so a new server message never stops a stream, and an unknown enum value is `Unrecognized(raw)`.
@@ -332,7 +340,7 @@ async fn relay(client: traderspost::Client, clients: tokio::sync::broadcast::Sen
 
 The stream's WebSocket library (`tokio-tungstenite`) is not part of the public API: a program that also depends on another version of it (axum's WebSocket support, for instance) has two in its tree, which is harmless.
 
-See the [streaming guide](public-api-streaming.md) for the protocol, the close codes and the limits of a plan, and [Stream messages](public-api-reference/streaming.md) for every message.
+See the [streaming guide](https://docs.traderspost.io/docs/developer-resources/public-api-streaming) for the protocol, the close codes and the limits of a plan, and [Stream messages](https://docs.traderspost.io/docs/developer-resources/public-api-reference/streaming) for every message.
 
 
 ## Errors
