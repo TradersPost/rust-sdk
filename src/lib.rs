@@ -50,6 +50,23 @@ pub use response::Response;
 /// The result of every call.
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// A write takes an idempotency key; its preview (a dry run, which changes nothing) takes none, so there is no way to send one.
+///
+/// ```no_run
+/// # async fn run(client: traderspost::Client) -> Result<(), traderspost::Error> {
+/// client.strategies().enable("strategy-id").idempotency_key("signal-4711").send().await?;
+/// client.strategies().preview_enable("strategy-id").send().await?;
+/// # Ok(()) }
+/// ```
+///
+/// ```compile_fail,E0599
+/// # async fn run(client: traderspost::Client) -> Result<(), traderspost::Error> {
+/// client.strategies().preview_enable("strategy-id").idempotency_key("signal-4711").send().await?;
+/// # Ok(()) }
+/// ```
+#[cfg(doctest)]
+struct APreviewTakesNoIdempotencyKey;
+
 #[cfg(test)]
 mod wrapper_types {
     /// Every `*Written`, `*Previewed` and `*Outcome` type the generator makes, and its module, is hidden from `traderspost::models`.

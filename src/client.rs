@@ -438,7 +438,7 @@ impl ConnectionAccountsDeleteRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_delete`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_delete`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewDeleteRequest {
     configuration: Configuration,
@@ -464,12 +464,6 @@ impl ConnectionAccountsPreviewDeleteRequest {
     /// Sets `mode`.
     pub fn mode(mut self, mode: models::TradingMode) -> Self {
         self.mode = Some(mode);
-        self
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
         self
     }
 
@@ -548,7 +542,7 @@ impl ConnectionAccountsDeleteManyRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_delete_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_delete_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewDeleteManyRequest {
     configuration: Configuration,
@@ -567,12 +561,6 @@ impl ConnectionAccountsPreviewDeleteManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -658,7 +646,7 @@ impl ConnectionAccountsDisableRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_disable`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_disable`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewDisableRequest {
     configuration: Configuration,
@@ -679,12 +667,6 @@ impl ConnectionAccountsPreviewDisableRequest {
             dry_run: Some(true),
             body: None,
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// Sets `body`.
@@ -768,7 +750,7 @@ impl ConnectionAccountsDisableManyRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_disable_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_disable_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewDisableManyRequest {
     configuration: Configuration,
@@ -787,12 +769,6 @@ impl ConnectionAccountsPreviewDisableManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -878,7 +854,7 @@ impl ConnectionAccountsEnableRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_enable`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_enable`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewEnableRequest {
     configuration: Configuration,
@@ -899,12 +875,6 @@ impl ConnectionAccountsPreviewEnableRequest {
             dry_run: Some(true),
             body: None,
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// Sets `body`.
@@ -988,7 +958,7 @@ impl ConnectionAccountsEnableManyRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_enable_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_enable_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewEnableManyRequest {
     configuration: Configuration,
@@ -1007,12 +977,6 @@ impl ConnectionAccountsPreviewEnableManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -1287,7 +1251,7 @@ impl ConnectionAccountsLockRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_lock`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_lock`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewLockRequest {
     configuration: Configuration,
@@ -1308,12 +1272,6 @@ impl ConnectionAccountsPreviewLockRequest {
             dry_run: Some(true),
             body: None,
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// Sets `body`.
@@ -1397,7 +1355,7 @@ impl ConnectionAccountsLockManyRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_lock_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_lock_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewLockManyRequest {
     configuration: Configuration,
@@ -1416,12 +1374,6 @@ impl ConnectionAccountsPreviewLockManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -1501,7 +1453,7 @@ impl ConnectionAccountsResetRequest {
     }
 }
 
-/// The request of `ConnectionAccounts::preview_reset`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `ConnectionAccounts::preview_reset`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionAccountsPreviewResetRequest {
     configuration: Configuration,
@@ -1522,12 +1474,6 @@ impl ConnectionAccountsPreviewResetRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -1777,7 +1723,7 @@ impl ConnectionsCreateRequest {
     }
 }
 
-/// The request of `Connections::preview_create`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_create`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewCreateRequest {
     configuration: Configuration,
@@ -1796,12 +1742,6 @@ impl ConnectionsPreviewCreateRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -1879,7 +1819,7 @@ impl ConnectionsDeleteRequest {
     }
 }
 
-/// The request of `Connections::preview_delete`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_delete`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewDeleteRequest {
     configuration: Configuration,
@@ -1898,12 +1838,6 @@ impl ConnectionsPreviewDeleteRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -1981,7 +1915,7 @@ impl ConnectionsDeleteManyRequest {
     }
 }
 
-/// The request of `Connections::preview_delete_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_delete_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewDeleteManyRequest {
     configuration: Configuration,
@@ -2000,12 +1934,6 @@ impl ConnectionsPreviewDeleteManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -2083,7 +2011,7 @@ impl ConnectionsDisableRequest {
     }
 }
 
-/// The request of `Connections::preview_disable`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_disable`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewDisableRequest {
     configuration: Configuration,
@@ -2102,12 +2030,6 @@ impl ConnectionsPreviewDisableRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -2185,7 +2107,7 @@ impl ConnectionsDisableManyRequest {
     }
 }
 
-/// The request of `Connections::preview_disable_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_disable_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewDisableManyRequest {
     configuration: Configuration,
@@ -2204,12 +2126,6 @@ impl ConnectionsPreviewDisableManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -2287,7 +2203,7 @@ impl ConnectionsEnableRequest {
     }
 }
 
-/// The request of `Connections::preview_enable`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_enable`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewEnableRequest {
     configuration: Configuration,
@@ -2306,12 +2222,6 @@ impl ConnectionsPreviewEnableRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -2389,7 +2299,7 @@ impl ConnectionsEnableManyRequest {
     }
 }
 
-/// The request of `Connections::preview_enable_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_enable_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewEnableManyRequest {
     configuration: Configuration,
@@ -2408,12 +2318,6 @@ impl ConnectionsPreviewEnableManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -2588,7 +2492,7 @@ impl ConnectionsLockRequest {
     }
 }
 
-/// The request of `Connections::preview_lock`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_lock`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewLockRequest {
     configuration: Configuration,
@@ -2609,12 +2513,6 @@ impl ConnectionsPreviewLockRequest {
             dry_run: Some(true),
             body: None,
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// Sets `body`.
@@ -2698,7 +2596,7 @@ impl ConnectionsLockManyRequest {
     }
 }
 
-/// The request of `Connections::preview_lock_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Connections::preview_lock_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct ConnectionsPreviewLockManyRequest {
     configuration: Configuration,
@@ -2717,12 +2615,6 @@ impl ConnectionsPreviewLockManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -3016,7 +2908,7 @@ impl OrdersCancelRequest {
     }
 }
 
-/// The request of `Orders::preview_cancel`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Orders::preview_cancel`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct OrdersPreviewCancelRequest {
     configuration: Configuration,
@@ -3044,12 +2936,6 @@ impl OrdersPreviewCancelRequest {
     /// Sets `mode`.
     pub fn mode(mut self, mode: models::TradingMode) -> Self {
         self.mode = Some(mode);
-        self
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
         self
     }
 
@@ -3156,7 +3042,7 @@ impl OrdersCancelAllRequest {
     }
 }
 
-/// The request of `Orders::preview_cancel_all`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Orders::preview_cancel_all`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct OrdersPreviewCancelAllRequest {
     configuration: Configuration,
@@ -3202,12 +3088,6 @@ impl OrdersPreviewCancelAllRequest {
     where I: IntoIterator<Item = S>, S: AsRef<str>,
     {
         self.asset_classes = Some(asset_classes.into_iter().map(|value| value.as_ref().to_owned()).collect::<Vec<_>>().join(","));
-        self
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
         self
     }
 
@@ -3288,7 +3168,7 @@ impl OrdersCreateRequest {
     }
 }
 
-/// The request of `Orders::preview_create`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Orders::preview_create`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct OrdersPreviewCreateRequest {
     configuration: Configuration,
@@ -3309,12 +3189,6 @@ impl OrdersPreviewCreateRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -3553,7 +3427,7 @@ impl OrdersModifyRequest {
     }
 }
 
-/// The request of `Orders::preview_modify`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Orders::preview_modify`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct OrdersPreviewModifyRequest {
     configuration: Configuration,
@@ -3576,12 +3450,6 @@ impl OrdersPreviewModifyRequest {
             dry_run: Some(true),
             body: None,
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// Sets `body`.
@@ -3721,7 +3589,7 @@ impl PositionsCloseRequest {
     }
 }
 
-/// The request of `Positions::preview_close`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Positions::preview_close`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct PositionsPreviewCloseRequest {
     configuration: Configuration,
@@ -3757,12 +3625,6 @@ impl PositionsPreviewCloseRequest {
     /// Sets `asset_class`.
     pub fn asset_class(mut self, asset_class: models::AssetClass) -> Self {
         self.asset_class = Some(asset_class);
-        self
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
         self
     }
 
@@ -3869,7 +3731,7 @@ impl PositionsCloseAllRequest {
     }
 }
 
-/// The request of `Positions::preview_close_all`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Positions::preview_close_all`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct PositionsPreviewCloseAllRequest {
     configuration: Configuration,
@@ -3915,12 +3777,6 @@ impl PositionsPreviewCloseAllRequest {
     where I: IntoIterator<Item = S>, S: AsRef<str>,
     {
         self.asset_classes = Some(asset_classes.into_iter().map(|value| value.as_ref().to_owned()).collect::<Vec<_>>().join(","));
-        self
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
         self
     }
 
@@ -4470,7 +4326,7 @@ impl SignalsSubmitRequest {
     }
 }
 
-/// The request of `Signals::preview_submit`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Signals::preview_submit`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SignalsPreviewSubmitRequest {
     configuration: Configuration,
@@ -4489,12 +4345,6 @@ impl SignalsPreviewSubmitRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -4730,7 +4580,7 @@ impl StrategiesCreateRequest {
     }
 }
 
-/// The request of `Strategies::preview_create`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_create`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewCreateRequest {
     configuration: Configuration,
@@ -4749,12 +4599,6 @@ impl StrategiesPreviewCreateRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -4832,7 +4676,7 @@ impl StrategiesDeleteRequest {
     }
 }
 
-/// The request of `Strategies::preview_delete`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_delete`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewDeleteRequest {
     configuration: Configuration,
@@ -4851,12 +4695,6 @@ impl StrategiesPreviewDeleteRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -4936,7 +4774,7 @@ impl StrategiesDeleteAccessManyRequest {
     }
 }
 
-/// The request of `Strategies::preview_delete_access_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_delete_access_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewDeleteAccessManyRequest {
     configuration: Configuration,
@@ -4957,12 +4795,6 @@ impl StrategiesPreviewDeleteAccessManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -5040,7 +4872,7 @@ impl StrategiesDeleteManyRequest {
     }
 }
 
-/// The request of `Strategies::preview_delete_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_delete_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewDeleteManyRequest {
     configuration: Configuration,
@@ -5059,12 +4891,6 @@ impl StrategiesPreviewDeleteManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -5142,7 +4968,7 @@ impl StrategiesDisableRequest {
     }
 }
 
-/// The request of `Strategies::preview_disable`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_disable`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewDisableRequest {
     configuration: Configuration,
@@ -5161,12 +4987,6 @@ impl StrategiesPreviewDisableRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -5244,7 +5064,7 @@ impl StrategiesDisableManyRequest {
     }
 }
 
-/// The request of `Strategies::preview_disable_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_disable_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewDisableManyRequest {
     configuration: Configuration,
@@ -5263,12 +5083,6 @@ impl StrategiesPreviewDisableManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -5346,7 +5160,7 @@ impl StrategiesEnableRequest {
     }
 }
 
-/// The request of `Strategies::preview_enable`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_enable`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewEnableRequest {
     configuration: Configuration,
@@ -5365,12 +5179,6 @@ impl StrategiesPreviewEnableRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -5448,7 +5256,7 @@ impl StrategiesEnableManyRequest {
     }
 }
 
-/// The request of `Strategies::preview_enable_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_enable_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewEnableManyRequest {
     configuration: Configuration,
@@ -5467,12 +5275,6 @@ impl StrategiesPreviewEnableManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -5552,7 +5354,7 @@ impl StrategiesGrantAccessRequest {
     }
 }
 
-/// The request of `Strategies::preview_grant_access`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_grant_access`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewGrantAccessRequest {
     configuration: Configuration,
@@ -5573,12 +5375,6 @@ impl StrategiesPreviewGrantAccessRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -5868,7 +5664,7 @@ impl StrategiesRotateWebhookRequest {
     }
 }
 
-/// The request of `Strategies::preview_rotate_webhook`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_rotate_webhook`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewRotateWebhookRequest {
     configuration: Configuration,
@@ -5887,12 +5683,6 @@ impl StrategiesPreviewRotateWebhookRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -5978,7 +5768,7 @@ impl StrategiesUpdateRequest {
     }
 }
 
-/// The request of `Strategies::preview_update`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Strategies::preview_update`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct StrategiesPreviewUpdateRequest {
     configuration: Configuration,
@@ -5999,12 +5789,6 @@ impl StrategiesPreviewUpdateRequest {
             dry_run: Some(true),
             body: None,
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// Sets `body`.
@@ -6353,7 +6137,7 @@ impl SubscriptionsCreateRequest {
     }
 }
 
-/// The request of `Subscriptions::preview_create`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Subscriptions::preview_create`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SubscriptionsPreviewCreateRequest {
     configuration: Configuration,
@@ -6372,12 +6156,6 @@ impl SubscriptionsPreviewCreateRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -6455,7 +6233,7 @@ impl SubscriptionsDeleteRequest {
     }
 }
 
-/// The request of `Subscriptions::preview_delete`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Subscriptions::preview_delete`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SubscriptionsPreviewDeleteRequest {
     configuration: Configuration,
@@ -6474,12 +6252,6 @@ impl SubscriptionsPreviewDeleteRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -6557,7 +6329,7 @@ impl SubscriptionsDeleteManyRequest {
     }
 }
 
-/// The request of `Subscriptions::preview_delete_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Subscriptions::preview_delete_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SubscriptionsPreviewDeleteManyRequest {
     configuration: Configuration,
@@ -6576,12 +6348,6 @@ impl SubscriptionsPreviewDeleteManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -6659,7 +6425,7 @@ impl SubscriptionsDisableRequest {
     }
 }
 
-/// The request of `Subscriptions::preview_disable`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Subscriptions::preview_disable`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SubscriptionsPreviewDisableRequest {
     configuration: Configuration,
@@ -6678,12 +6444,6 @@ impl SubscriptionsPreviewDisableRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -6761,7 +6521,7 @@ impl SubscriptionsDisableManyRequest {
     }
 }
 
-/// The request of `Subscriptions::preview_disable_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Subscriptions::preview_disable_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SubscriptionsPreviewDisableManyRequest {
     configuration: Configuration,
@@ -6780,12 +6540,6 @@ impl SubscriptionsPreviewDisableManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -6863,7 +6617,7 @@ impl SubscriptionsEnableRequest {
     }
 }
 
-/// The request of `Subscriptions::preview_enable`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Subscriptions::preview_enable`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SubscriptionsPreviewEnableRequest {
     configuration: Configuration,
@@ -6882,12 +6636,6 @@ impl SubscriptionsPreviewEnableRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -6965,7 +6713,7 @@ impl SubscriptionsEnableManyRequest {
     }
 }
 
-/// The request of `Subscriptions::preview_enable_many`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Subscriptions::preview_enable_many`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SubscriptionsPreviewEnableManyRequest {
     configuration: Configuration,
@@ -6984,12 +6732,6 @@ impl SubscriptionsPreviewEnableManyRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -7228,7 +6970,7 @@ impl SubscriptionsUpdateRequest {
     }
 }
 
-/// The request of `Subscriptions::preview_update`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Subscriptions::preview_update`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct SubscriptionsPreviewUpdateRequest {
     configuration: Configuration,
@@ -7249,12 +6991,6 @@ impl SubscriptionsPreviewUpdateRequest {
             dry_run: Some(true),
             body: None,
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// Sets `body`.
@@ -7567,7 +7303,7 @@ impl TradesApproveRequest {
     }
 }
 
-/// The request of `Trades::preview_approve`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Trades::preview_approve`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct TradesPreviewApproveRequest {
     configuration: Configuration,
@@ -7586,12 +7322,6 @@ impl TradesPreviewApproveRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -7838,7 +7568,7 @@ impl TradesMarkReadRequest {
     }
 }
 
-/// The request of `Trades::preview_mark_read`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Trades::preview_mark_read`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct TradesPreviewMarkReadRequest {
     configuration: Configuration,
@@ -7857,12 +7587,6 @@ impl TradesPreviewMarkReadRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -7940,7 +7664,7 @@ impl TradesRejectRequest {
     }
 }
 
-/// The request of `Trades::preview_reject`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Trades::preview_reject`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct TradesPreviewRejectRequest {
     configuration: Configuration,
@@ -7959,12 +7683,6 @@ impl TradesPreviewRejectRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -8042,7 +7760,7 @@ impl TradesRetryRequest {
     }
 }
 
-/// The request of `Trades::preview_retry`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Trades::preview_retry`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct TradesPreviewRetryRequest {
     configuration: Configuration,
@@ -8061,12 +7779,6 @@ impl TradesPreviewRetryRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -8144,7 +7856,7 @@ impl TradesUnqueueRequest {
     }
 }
 
-/// The request of `Trades::preview_unqueue`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Trades::preview_unqueue`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct TradesPreviewUnqueueRequest {
     configuration: Configuration,
@@ -8163,12 +7875,6 @@ impl TradesPreviewUnqueueRequest {
             idempotency_key: None,
             dry_run: Some(true),
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// The options of this call: its deadline, extra headers, a callback for the answer. Dropping the future cancels the call.
@@ -8254,7 +7960,7 @@ impl TradesUpdateRequest {
     }
 }
 
-/// The request of `Trades::preview_update`: set the optional parameters, then `send().await` for what the call would do.
+/// The request of `Trades::preview_update`: set the optional parameters, then `send().await` for what the call would do. A dry run changes nothing, so it takes no idempotency key.
 #[derive(Clone, Debug)]
 pub struct TradesPreviewUpdateRequest {
     configuration: Configuration,
@@ -8275,12 +7981,6 @@ impl TradesPreviewUpdateRequest {
             dry_run: Some(true),
             body: None,
         }
-    }
-
-    /// Sets `idempotency_key`.
-    pub fn idempotency_key(mut self, idempotency_key: impl Into<String>) -> Self {
-        self.idempotency_key = Some(idempotency_key.into());
-        self
     }
 
     /// Sets `body`.

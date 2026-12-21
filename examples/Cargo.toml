@@ -1,0 +1,36 @@
+# The examples of the README, compiled by CI against the crate with the `streaming` feature (`cargo check` only: they are never run).
+# One crate for all of them, so the dependencies are built once; each file of `src` is one program (`cargo run --bin stream-quotes`).
+# A crate of its own: a nested Cargo.toml is left out of `cargo package` of the root crate.
+[package]
+name = "traderspost-examples"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.89"
+resolver = "3"
+publish = false
+
+[dependencies]
+traderspost = { path = "..", features = ["streaming"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[[bin]]
+name = "quickstart"
+path = "src/quickstart.rs"
+
+[[bin]]
+name = "dry-run-order"
+path = "src/dry-run-order.rs"
+
+[[bin]]
+name = "another-environment"
+path = "src/another-environment.rs"
+
+[[bin]]
+name = "stream-orders"
+path = "src/stream-orders.rs"
+
+[[bin]]
+name = "stream-quotes"
+path = "src/stream-quotes.rs"
+
+[workspace]

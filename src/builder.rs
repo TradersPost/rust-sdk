@@ -89,8 +89,9 @@ impl ClientBuilder {
     }
 
     /// Makes the streams connect to this gateway instead of the address a session gives, for a relay, a proxy or a local gateway
-    /// (a `ws`, `wss`, `http` or `https` address). Only the scheme, host and port are replaced: the path the session gives
-    /// (`/stream/market`, `/stream/trading`) is kept, so give the address without a path (`wss://relay.internal:8443`). It is never read from the
+    /// (a `ws`, `wss`, `http` or `https` address). The scheme, host and port are replaced, and the path of the gateway becomes the prefix of
+    /// the path the session gives, the way the path of [`ClientBuilder::base_url`] is the prefix of the REST paths: `https://proxy.example/tp`
+    /// reaches `wss://proxy.example/tp/stream/market`. A trailing slash makes no difference. It is never read from the
     /// environment; when it is not set the stream connects where the session says. It applies to the sessions the client opens by itself; a [`SessionSource`](crate::streaming::SessionSource) of your own
     /// answers the address it wants. The ticket is sent to this host: only name one you trust.
     pub fn gateway_url(mut self, gateway_url: impl Into<String>) -> Self {
@@ -112,7 +113,7 @@ impl ClientBuilder {
         self
     }
 
-    /// Adds text to the `User-Agent` (`traderspost-rust/0.1.0 my-app/2.0`).
+    /// Adds text to the `User-Agent` (`traderspost-rust/<version> my-app/2.0`).
     pub fn user_agent_suffix(mut self, suffix: impl Into<String>) -> Self {
         self.user_agent_suffix = Some(suffix.into());
         self
@@ -144,8 +145,8 @@ impl ClientBuilder {
 
         let gateway_url = self
             .gateway_url
-            .map(|gateway_url| gateway_origin(&gateway_url))
-        .transpose()?;
+            .map(|gateway_url| gateway_base(&gateway_url))
+            .transpose()?;
 
         let ca_certificate = match self.ca_certificate {
             None => None,
@@ -188,17 +189,18 @@ impl ClientBuilder {
     }
 }
 
-/// The scheme, host and port of the gateway to use, as written: `wss://relay.internal:8443` (no path, query or credentials).
-fn gateway_origin(gateway_url: &str) -> Result<String, Error> {
+/// The gateway to use, as written without a trailing slash: `wss://relay.internal:8443` or `https://proxy.example/tp` (no query or
+/// credentials). Its path is the prefix of the stream path.
+fn gateway_base(gateway_url: &str) -> Result<String, Error> {
     let gateway_url = gateway_url.trim();
-    let invalid = || Error::Config(format!("the gateway URL \"{gateway_url}\" is not a ws, wss, http or https address without a path"));
+    let invalid = || Error::Config(format!("the gateway URL \"{gateway_url}\" is not a ws, wss, http or https address (a path is allowed, a query, a fragment and credentials are not)"));
     let parsed = url::Url::parse(gateway_url).map_err(|_| invalid())?;
 
-    if !matches!(parsed.scheme(), "ws" | "wss" | "http" | "https") || !parsed.has_host() || !matches!(parsed.path(), "" | "/") || parsed.query().is_some() || parsed.fragment().is_some() || !parsed.username().is_empty() || parsed.password().is_some() {
+    if !matches!(parsed.scheme(), "ws" | "wss" | "http" | "https") || !parsed.has_host() || parsed.query().is_some() || parsed.fragment().is_some() || !parsed.username().is_empty() || parsed.password().is_some() {
         return Err(invalid());
     }
 
-    Ok(parsed.origin().ascii_serialization())
+    Ok(format!("{}{}", parsed.origin().ascii_serialization(), parsed.path().trim_end_matches('/')))
 }
 
 impl Client {
@@ -290,12 +292,17 @@ mod tests {
     }
 
     #[test]
-    fn a_gateway_url_is_an_origin_without_a_path() {
-        for good in ["wss://relay.internal:8443", "ws://127.0.0.1:9000/", "https://relay.example.com", " http://localhost:8080 "] {
+    fn a_gateway_url_is_an_address_with_an_optional_path_and_no_trailing_slash_is_kept() {
+        for good in ["wss://relay.internal:8443", "ws://127.0.0.1:9000/", "https://relay.example.com", " http://localhost:8080 ", "wss://relay/stream", "https://proxy.example/tp/"] {
             assert!(Client::builder().token("t").gateway_url(good).build().is_ok(), "{good}");
         }
 
-        for bad in ["relay.internal", "ftp://relay", "wss://relay/stream", "wss://u:p@relay", "wss://relay?x=1", "wss://"] {
+        let kept = |gateway: &str| Client::builder().token("t").gateway_url(gateway).build().unwrap().gateway_url.unwrap();
+        assert_eq!(kept("https://proxy.example/tp/"), "https://proxy.example/tp");
+        assert_eq!(kept("https://proxy.example/"), "https://proxy.example");
+        assert_eq!(kept("wss://relay.internal:8443/a/b//"), "wss://relay.internal:8443/a/b");
+
+        for bad in ["relay.internal", "ftp://relay", "wss://u:p@relay", "wss://relay?x=1", "wss://relay/tp#frag", "wss://"] {
             let error = Client::builder().token("t").gateway_url(bad).build().unwrap_err();
 
             assert!(matches!(error, Error::Config(_)), "{bad}");
@@ -304,7 +311,7 @@ mod tests {
 
     #[cfg(feature = "streaming")]
     #[test]
-    fn the_gateway_replaces_the_scheme_host_and_port_of_a_session_address_and_keeps_its_path() {
+    fn the_gateway_replaces_the_scheme_host_and_port_of_a_session_address_and_its_path_is_the_prefix_of_the_session_path() {
         let moved = |gateway: Option<&str>, address: &str| {
             let mut builder = Client::builder().token("t");
             if let Some(gateway) = gateway {
@@ -320,5 +327,8 @@ mod tests {
         assert_eq!(moved(Some("ws://127.0.0.1:9000"), session), "ws://127.0.0.1:9000/stream/market");
         assert_eq!(moved(Some("http://localhost:8080"), "wss://api.traderspost.io:443/stream/trading"), "ws://localhost:8080/stream/trading");
         assert_eq!(moved(Some("https://relay.example.com"), "ws://a:1/stream/trading"), "wss://relay.example.com/stream/trading");
+        assert_eq!(moved(Some("https://proxy.example/prefix"), session), "wss://proxy.example/prefix/stream/market");
+        assert_eq!(moved(Some("https://proxy.example/prefix/"), session), "wss://proxy.example/prefix/stream/market", "a trailing slash makes no double slash");
+        assert_eq!(moved(Some("ws://127.0.0.1:9000/a/b"), "wss://api.traderspost.io/stream/trading"), "ws://127.0.0.1:9000/a/b/stream/trading");
     }
 }

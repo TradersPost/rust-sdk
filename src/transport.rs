@@ -7,12 +7,13 @@ use reqwest_middleware::{Middleware, Next};
 
 use std::cell::RefCell;
 use std::future::Future;
+use std::sync::Arc;
 
 use reqwest::header::HeaderMap;
 
 use crate::apis;
 use crate::error::ApiError;
-use crate::options::{CallOptions, ResponseInfo};
+use crate::options::{CallOptions, Prepared, ResponseInfo};
 use crate::response::Response;
 use crate::Error;
 
@@ -42,8 +43,8 @@ async fn capture<F: Future>(call: F) -> (F::Output, Option<Captured>) {
 }
 
 tokio::task_local! {
-    /// The options of the call being made on this task, read by the middleware.
-    static OPTIONS: CallOptions;
+    /// The options of the call being made on this task, checked once and read by the middleware; none when the call sets none.
+    static OPTIONS: Option<Arc<Prepared>>;
 }
 
 /// A call of a generated function: its data and the metadata of the answer, or the one error.
@@ -54,9 +55,8 @@ pub(crate) async fn call<T, E>(generated: impl Future<Output = Result<T, apis::E
 
 /// Like [`call`], with the options of the call: its deadline, its headers, its key and its callback.
 pub(crate) async fn call_with<T, E>(generated: impl Future<Output = Result<T, apis::Error<E>>>, options: &CallOptions) -> Result<Response<T>, Error> {
-    options.header_map()?;
-
-    let (outcome, captured) = OPTIONS.scope(options.clone(), capture(generated)).await;
+    let prepared = options.prepare()?.map(Arc::new);
+    let (outcome, captured) = OPTIONS.scope(prepared, capture(generated)).await;
     let data = outcome.map_err(Error::from)?;
     let (status, headers) = captured.map_or((200, HeaderMap::new()), |captured| (captured.status, captured.headers));
 
@@ -117,8 +117,8 @@ pub(crate) struct Advice {
 /// before the request was sent. An order or a position close: only after a 429 or a failure before sending, never after a 503.
 ///
 /// `outcome_unknown`, a write only (for an order or position write, any 5xx and a 408 always): a timeout, a reset or a stalled body after the request was sent, a 408, a bare 502, 503 or 504
-/// (a 503 without `Retry-After`, or one the API says `outcome_unknown` or `Idempotency-Key-Kept: true`), and any 5xx the API says
-/// is unknown. Never for a read, never for a 4xx but 408, never for a failure before the request was sent.
+/// (a 503 without `Retry-After`, or one the API says `outcome_unknown` or `Idempotency-Key-Kept: true`). A plain 500, or any other 5xx, of a write that is not an order
+/// or a position write is not: nothing says it may have been applied. Never for a read, never for a 4xx but 408, never for a failure before the request was sent.
 pub(crate) fn advise(kind: CallKind, failure: Failure<'_>) -> Advice {
     let write = kind != CallKind::Read;
 
@@ -141,10 +141,10 @@ pub(crate) fn advise(kind: CallKind, failure: Failure<'_>) -> Advice {
                     408 => true,
                     // An order or position write: the server cannot tell whether it reached the broker, whatever else the answer says.
                     500..=599 if kind == CallKind::Order => true,
-                    400..=499 => false,
                     502 | 504 => true,
                     503 => error.retry_after.is_none() || declared || error.idempotency_key_kept,
-                    500..=599 => declared || error.idempotency_key_kept,
+                    // Any other status (a plain 500, or a 5xx that says so) of a write that is not at a broker: the API answered, and the
+                    // answer is not one of the "it may have been applied" ones.
                     _ => false,
                 };
 
@@ -162,8 +162,11 @@ impl Transport {
         reqwest_middleware::Error::middleware(Error::from_transport(error, advice, key.map(str::to_owned)))
     }
 
-    /// Tells the callback of the call about the final answer.
-    fn notify(options: &CallOptions, response: &HttpResponse) {
+    /// Tells the callback of the call, if it set one, about the final answer.
+    fn notify(options: Option<&Prepared>, response: &HttpResponse) {
+        let Some(options) = options.filter(|options| options.wants_response()) else {
+            return;
+        };
         let headers = response.headers().clone();
         let request_id = headers.get("x-request-id").and_then(|value| value.to_str().ok()).map(str::to_owned);
 
@@ -173,16 +176,16 @@ impl Transport {
     /// A successful answer: its body is read here, inside the timeout and with the call's context, so a stalled body is the same
     /// timeout error as a missing answer. It is kept for the call that made the request when it asked for that, and handed on
     /// as it is.
-    async fn keep(kind: CallKind, key: Option<&str>, response: HttpResponse) -> reqwest_middleware::Result<HttpResponse> {
+    async fn keep(kind: CallKind, key: Option<&str>, mut response: HttpResponse) -> reqwest_middleware::Result<HttpResponse> {
         let status = response.status();
         let version = response.version();
-        let headers = response.headers().clone();
+        let headers = std::mem::take(response.headers_mut());
         let body = response.bytes().await.map_err(|error| Self::failed(kind, key, error))?;
         let mut rebuilt = http::Response::new(body);
         *rebuilt.status_mut() = status;
         *rebuilt.version_mut() = version;
-        *rebuilt.headers_mut() = headers.clone();
-        let _ = CAPTURE.try_with(|slot| *slot.borrow_mut() = Some(Captured { status: status.as_u16(), headers }));
+        let _ = CAPTURE.try_with(|slot| *slot.borrow_mut() = Some(Captured { status: status.as_u16(), headers: headers.clone() }));
+        *rebuilt.headers_mut() = headers;
 
         Ok(HttpResponse::from(rebuilt))
     }
@@ -190,8 +193,12 @@ impl Transport {
 
 /// Placing, modifying or cancelling one order or all of them, and closing one position or all of them: the calls that move money at the broker.
 fn is_order(method: &Method, path: &str) -> bool {
-    let segments: Vec<&str> = path.trim_end_matches('/').split('/').collect();
-    let after = |name: &str| segments.iter().position(|segment| *segment == name).map(|index| segments.len() - index - 1);
+    // How many segments follow the first one that is `name`, counted without collecting them.
+    let after = |name: &str| {
+        let mut segments = path.trim_end_matches('/').split('/');
+
+        segments.position(|segment| segment == name).map(|_| segments.count())
+    };
 
     match *method {
         Method::POST => after("orders") == Some(0),
@@ -199,6 +206,11 @@ fn is_order(method: &Method, path: &str) -> bool {
         Method::DELETE => matches!(after("positions"), Some(0 | 1)) || matches!(after("orders"), Some(0 | 1)),
         _ => false,
     }
+}
+
+/// Whether the request is a dry run: the generated functions send it as the query `dry_run=true`.
+fn is_dry_run(url: &url::Url) -> bool {
+    url.query().is_some_and(|query| query.split('&').any(|pair| pair == "dry_run=true"))
 }
 
 fn is_write(method: &Method) -> bool {
@@ -211,17 +223,27 @@ impl Middleware for Transport {
         // A write carries an `Idempotency-Key`: the caller's, or a new one. The error of a failed call tells which was sent, so the
         // caller can repeat the call with the same key.
         let options = OPTIONS.try_with(Clone::clone).unwrap_or_default();
+        let options = options.as_deref();
         let mut key = None;
 
-        for (name, value) in options.header_map().map_err(reqwest_middleware::Error::middleware)? {
-            if let Some(name) = name {
-                request.headers_mut().append(name, value);
+        if let Some(options) = options {
+            for (name, value) in &options.headers {
+                request.headers_mut().append(name.clone(), value.clone());
             }
         }
 
-        if is_write(request.method()) {
+        // Only a write that changes something has an `Idempotency-Key`: a read and a dry run (`dry_run=true`) change nothing.
+        let changes = is_write(request.method()) && !is_dry_run(request.url());
+
+        if !changes {
+            if options.is_some_and(|options| options.key.is_some()) {
+                let what = if is_write(request.method()) { "a preview (a dry run)" } else { "a read" };
+
+                return Err(reqwest_middleware::Error::middleware(Error::InvalidArgument(format!("{what} takes no idempotency key: only a write that changes something has one"))));
+            }
+        } else {
             if !request.headers().contains_key(&IDEMPOTENCY_KEY) {
-                let key = options.key().map_or_else(|| uuid::Uuid::new_v4().to_string(), str::to_owned);
+                let key = options.and_then(|options| options.key.clone()).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
                 let value = HeaderValue::from_str(&key).map_err(|_| reqwest_middleware::Error::middleware(Error::InvalidArgument("the idempotency key is not a valid header value".to_owned())))?;
                 request.headers_mut().insert(IDEMPOTENCY_KEY, value);
             }
@@ -230,7 +252,7 @@ impl Middleware for Transport {
         }
 
         if request.timeout().is_none() {
-            *request.timeout_mut() = options.timeout_value().or(self.timeout);
+            *request.timeout_mut() = options.and_then(|options| options.timeout).or(self.timeout);
         }
 
         let kind = CallKind::of(request.method(), request.url().path());
@@ -239,15 +261,15 @@ impl Middleware for Transport {
         // One attempt, whatever the outcome: this layer never sends a request again.
         match next.run(request, extensions).await {
             Ok(response) if response.status().is_success() => {
-                Self::notify(&options, &response);
+                Self::notify(options, &response);
 
                 Self::keep(kind, key, response).await
             }
-            Ok(response) => {
-                Self::notify(&options, &response);
+            Ok(mut response) => {
+                Self::notify(options, &response);
 
                 let status = response.status().as_u16();
-                let headers = response.headers().clone();
+                let headers = std::mem::take(response.headers_mut());
                 let body = response.bytes().await.map_err(|error| Self::failed(kind, key, error))?;
                 let mut error = ApiError::from_parts(status, headers, &body);
                 error.idempotency_key = key.map(str::to_owned);
@@ -344,8 +366,12 @@ mod tests {
             assert!(advice(kind, 503, &[], "{}").outcome_unknown, "a bare 503");
             assert!(advice(kind, 503, &kept, "{}").outcome_unknown, "a 503 that kept the key");
             assert!(advice(kind, 503, &retry_after, r#"{"outcome_unknown":true}"#).outcome_unknown, "a declared one");
-            assert!(advice(kind, 500, &kept, "{}").outcome_unknown, "a 500 that kept the key");
-            assert_eq!(advice(kind, 500, &[], "{}").outcome_unknown, kind == CallKind::Order, "a plain 500 says nothing, except for an order");
+            for headers in [&[][..], &kept[..]] {
+                for body in ["{}", r#"{"outcome_unknown":true}"#] {
+                    assert_eq!(advice(kind, 500, headers, body).outcome_unknown, kind == CallKind::Order, "a 500 of another write is not unknown, an order's always is: {headers:?} {body}");
+                    assert_eq!(advice(kind, 501, headers, body).outcome_unknown, kind == CallKind::Order, "a 501: {headers:?} {body}");
+                }
+            }
 
             for status in [400, 401, 402, 403, 404, 409, 422, 429] {
                 assert!(!advice(kind, status, &[], r#"{"outcome_unknown":true}"#).outcome_unknown, "{kind:?} {status}: no 4xx but 408");

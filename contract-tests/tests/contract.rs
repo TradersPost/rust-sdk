@@ -583,16 +583,19 @@ fn a_bad_base_url_fails_at_build() {
 }
 
 #[tokio::test]
-async fn outcome_unknown_is_read_from_the_header_and_a_503_with_the_key_kept_is_not_retried() {
-    let body = r#"{"type":"about:blank","title":"Internal","status":500,"code":"internal_error","detail":"The outcome is unknown."}"#;
+async fn a_500_that_kept_the_key_is_unknown_only_for_an_order_or_a_position_write_and_is_never_retryable() {
+    let body = r#"{"type":"about:blank","title":"Internal","status":500,"code":"internal_error","detail":"The outcome is unknown.","outcome_unknown":true}"#;
     let (base_url, _) = recording_stub("500 Internal Server Error", "idempotency-key-kept: true\r\n", body.to_owned()).await;
+    let client = stub_client(&base_url);
 
-    let error = stub_client(&base_url).strategies().enable("strat-1").send().await.unwrap_err();
-
+    let error = client.strategies().enable("strat-1").send().await.unwrap_err();
     let api = error.api().unwrap();
-    assert!(api.outcome_unknown);
-    assert!(api.idempotency_key_kept);
+    assert!(api.idempotency_key_kept, "the answer says the key is kept");
+    assert!(!api.outcome_unknown && !error.outcome_unknown(), "a 500 of a write that is not at a broker is not unknown, whatever it says");
     assert!(!error.retryable());
+
+    let order = client.orders().create("acct", order_input()).send().await.unwrap_err();
+    assert!(order.outcome_unknown() && !order.retryable(), "any 5xx of an order is unknown");
 }
 
 #[tokio::test]
@@ -988,7 +991,7 @@ async fn call_headers_reach_the_server_and_never_replace_the_headers_the_sdk_own
     assert!(requests[0].to_lowercase().contains("x-trace-id: abc-123"), "{}", requests[0]);
     assert!(requests[1].to_lowercase().contains("x-trace-id: def-456"), "{}", requests[1]);
 
-    for owned in ["Authorization", "Content-Type", "accept", "Idempotency-Key"] {
+    for owned in ["Authorization", "Content-Type", "accept", "USER-AGENT", "User-Agent", "Idempotency-Key"] {
         let error = client.account().get_with_options(CallOptions::new().header(owned, "x")).await.unwrap_err();
 
         assert!(error.is_invalid_argument() && error.api().is_none(), "{owned}: {error:?}");
@@ -1007,12 +1010,69 @@ async fn the_options_key_is_the_idempotency_key_of_a_write_and_the_request_key_w
 
     let _ = client.strategies().enable("s1").options(CallOptions::new().idempotency_key("options-key")).send().await;
     let _ = client.strategies().enable("s1").idempotency_key("request-key").options(CallOptions::new().idempotency_key("options-key")).send().await;
-    let _ = client.account().get_with_options(CallOptions::new().idempotency_key("ignored")).await;
 
     let requests: Vec<String> = seen.lock().unwrap().iter().map(|request| request.to_lowercase()).collect();
     assert!(requests[0].contains("idempotency-key: options-key"));
     assert!(requests[1].contains("idempotency-key: request-key") && !requests[1].contains("options-key"));
-    assert!(!requests[2].contains("idempotency-key"), "a read has no key");
+}
+
+#[tokio::test]
+async fn an_idempotency_key_on_a_read_or_on_a_preview_is_refused_before_anything_is_sent() {
+    use traderspost::CallOptions;
+
+    let (base_url, seen) = recording_stub("404 Not Found", "", "{}".to_owned()).await;
+    let client = stub_client(&base_url);
+    let keyed = || CallOptions::new().idempotency_key("a-key");
+
+    let on_a_read = client.account().get_with_options(keyed()).await.unwrap_err();
+    let on_a_list = client.strategies().list().options(keyed()).send().await.unwrap_err();
+    let on_a_page_walk = client.strategies().list().options(keyed()).paginate().next().await.unwrap().unwrap_err();
+    let on_a_preview = client.strategies().preview_enable("s1").options(keyed()).send().await.unwrap_err();
+    let on_a_preview_of_a_batch = client.strategies().preview_enable_many(traderspost::models::IdsInput::new(vec![])).options(keyed()).send().await.unwrap_err();
+
+    for (what, error) in [("a get", &on_a_read), ("a list", &on_a_list), ("a page walk", &on_a_page_walk), ("a preview", &on_a_preview), ("a batch preview", &on_a_preview_of_a_batch)] {
+        assert!(error.is_invalid_argument() && error.api().is_none() && !error.retryable() && !error.outcome_unknown(), "{what}: {error:?}");
+    }
+
+    assert_eq!(seen.lock().unwrap().len(), 0, "a refused argument sends nothing");
+}
+
+#[tokio::test]
+async fn a_preview_is_sent_with_no_idempotency_key_and_a_write_with_one() {
+    let (base_url, seen) = recording_stub("404 Not Found", "", "{}".to_owned()).await;
+    let client = stub_client(&base_url);
+
+    let _ = client.strategies().preview_enable("s1").send().await;
+    let _ = client.strategies().preview_create(traderspost::models::CreateStrategyInput::new("Momentum".to_owned())).send().await;
+    let _ = client.strategies().enable("s1").send().await;
+
+    let requests: Vec<String> = seen.lock().unwrap().iter().map(|request| request.to_lowercase()).collect();
+    assert!(requests[0].contains("dry_run=true") && !requests[0].contains("idempotency-key"), "{}", requests[0]);
+    assert!(requests[1].contains("dry_run=true") && !requests[1].contains("idempotency-key"), "{}", requests[1]);
+    assert!(requests[2].contains("idempotency-key: ") && !requests[2].contains("dry_run"), "{}", requests[2]);
+}
+
+#[tokio::test]
+async fn outcome_unknown_is_for_a_write_that_may_have_been_applied_and_a_plain_500_of_another_write_says_nothing() {
+    let problem = |status: u16| format!(r#"{{"type":"about:blank","title":"x","status":{status},"code":"x","detail":"x"}}"#);
+
+    for (answer, status, headers, order, write, other_write_retryable) in [
+        ("500 Internal Server Error", 500, "", true, false, false),
+        ("503 Service Unavailable", 503, "", true, true, false),
+        ("503 Service Unavailable", 503, "retry-after: 0\r\n", true, false, true),
+    ] {
+        let (base_url, _) = recording_stub(answer, headers, problem(status)).await;
+        let client = stub_client(&base_url);
+
+        let order_error = client.orders().create("acct", order_input()).send().await.unwrap_err();
+        let write_error = client.strategies().enable("s1").send().await.unwrap_err();
+        let read_error = client.account().get().await.unwrap_err();
+
+        assert_eq!(order_error.outcome_unknown(), order, "an order after {answer} {headers:?}");
+        assert_eq!(write_error.outcome_unknown(), write, "another write after {answer} {headers:?}");
+        assert_eq!(write_error.retryable(), other_write_retryable, "another write after {answer} {headers:?}");
+        assert!(!read_error.outcome_unknown(), "a read after {answer} {headers:?}");
+    }
 }
 
 #[tokio::test]

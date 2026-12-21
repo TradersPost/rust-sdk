@@ -1,8 +1,10 @@
 //! The messages the stream sends, typed. Decimals are strings, as in the REST API, and times are strings (UTC, RFC 3339).
 //!
 //! The server may add fields and message types; a field this version does not know is ignored, a message it does not know (or cannot
-//! read) is [`Message::Unrecognized`] with the JSON as it came, so a stream never stops for one. An enum answers
-//! `Unrecognized(raw)` for a value it does not know.
+//! read) is [`Message::Unrecognized`] with the JSON as it came, so a stream never stops for one. A frame that repeats a JSON key of
+//! a type it reads (two `symbol` in one quote) is one it cannot read: which value is meant is not for the SDK to guess, so it is
+//! `Unrecognized` too, with the last value of the repeated key in the JSON. An enum answers `Unrecognized(raw)` for a value it
+//! does not know.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -703,7 +705,7 @@ impl Serialize for Snapshot {
 }
 
 #[derive(Deserialize)]
-struct RawSnapshot {
+struct RawSnapshot<T> {
     ts: String,
     subscription_id: String,
     connection_account_id: String,
@@ -716,32 +718,45 @@ struct RawSnapshot {
     reason: SnapshotReason,
     part: u32,
     parts: u32,
-    data: Vec<Value>,
+    data: Vec<T>,
 }
 
 impl Snapshot {
-    fn from_value(value: Value) -> Result<Snapshot, serde_json::Error> {
-        let raw: RawSnapshot = serde_json::from_value(value)?;
-        let data = match raw.stream.as_str() {
-            "orders" => SnapshotData::Orders(raw.data.into_iter().map(serde_json::from_value).collect::<Result<_, _>>()?),
-            "positions" => SnapshotData::Positions(raw.data.into_iter().map(serde_json::from_value).collect::<Result<_, _>>()?),
-            _ => SnapshotData::Unrecognized { stream: raw.stream, items: raw.data },
-        };
+    /// Reads a snapshot of the given `stream` (the frame names it, `peek` reads it first), the items straight into their types.
+    fn from_str(text: &str, stream: &str) -> Result<Snapshot, serde_json::Error> {
+        match stream {
+            "orders" => {
+                let raw: RawSnapshot<models::Order> = serde_json::from_str(text)?;
+                Ok(raw.into_snapshot(|_, items| SnapshotData::Orders(items)))
+            }
+            "positions" => {
+                let raw: RawSnapshot<models::Position> = serde_json::from_str(text)?;
+                Ok(raw.into_snapshot(|_, items| SnapshotData::Positions(items)))
+            }
+            _ => {
+                let raw: RawSnapshot<Value> = serde_json::from_str(text)?;
+                Ok(raw.into_snapshot(|stream, items| SnapshotData::Unrecognized { stream, items }))
+            }
+        }
+    }
+}
 
-        Ok(Snapshot {
-            ts: raw.ts,
-            subscription_id: raw.subscription_id,
-            connection_account_id: raw.connection_account_id,
-            mode: raw.mode,
-            broker_slug: raw.broker_slug,
-            platform_broker_slug: raw.platform_broker_slug,
-            seq: raw.seq,
-            as_of: raw.as_of,
-            reason: raw.reason,
-            part: raw.part,
-            parts: raw.parts,
-            data,
-        })
+impl<T> RawSnapshot<T> {
+    fn into_snapshot(self, data: impl FnOnce(String, Vec<T>) -> SnapshotData) -> Snapshot {
+        Snapshot {
+            ts: self.ts,
+            subscription_id: self.subscription_id,
+            connection_account_id: self.connection_account_id,
+            mode: self.mode,
+            broker_slug: self.broker_slug,
+            platform_broker_slug: self.platform_broker_slug,
+            seq: self.seq,
+            as_of: self.as_of,
+            reason: self.reason,
+            part: self.part,
+            parts: self.parts,
+            data: data(self.stream, self.data),
+        }
     }
 }
 
@@ -782,7 +797,7 @@ pub enum Message {
     Position(PositionMessage),
     /// The full state of the orders or the positions of an account.
     Snapshot(Snapshot),
-    /// A message this version does not know, or cannot read, as it came.
+    /// A message this version does not know, or cannot read (a frame that repeats a JSON key of its type included), as it came.
     Unrecognized(Value),
 }
 
@@ -810,41 +825,73 @@ impl Message {
     }
 
     /// Reads a text frame. Never fails: what is not a message this version knows is [`Message::Unrecognized`].
+    ///
+    /// The frame is parsed once, straight into its type: only the `type` (and a snapshot's `stream`) is read first, borrowed from the text.
+    /// The generic JSON of [`Message::Unrecognized`] is built only when the frame is not a known message.
     pub(crate) fn parse(text: &str) -> Message {
-        let Ok(value) = serde_json::from_str::<Value>(text) else {
-            return Message::Unrecognized(Value::String(text.to_owned()));
-        };
-
-        Message::from_value(value)
+        Message::read(text).unwrap_or_else(|| Message::unrecognized(text))
     }
 
-    fn from_value(value: Value) -> Message {
-        fn read<T: serde::de::DeserializeOwned>(value: &Value, wrap: fn(T) -> Message) -> Option<Message> {
-            T::deserialize(value).ok().map(wrap)
+    fn read(text: &str) -> Option<Message> {
+        fn typed<'a, T: Deserialize<'a>>(text: &'a str, wrap: fn(T) -> Message) -> Option<Message> {
+            serde_json::from_str(text).ok().map(wrap)
         }
 
-        let kind = value.get("type").and_then(Value::as_str).unwrap_or_default().to_owned();
-        let known = match kind.as_str() {
-            "hello" => read(&value, Message::Hello),
-            "subscribed" => read(&value, Message::Subscribed),
-            "unsubscribed" => read(&value, Message::Unsubscribed),
-            "modified" => read(&value, Message::Modified),
-            "reauthorized" => read(&value, Message::Reauthorized),
-            "pong" => read(&value, Message::Pong),
-            "quote" => read(&value, Message::Quote),
-            "account.status" => read(&value, Message::AccountStatus),
-            "source.status" => read(&value, Message::SourceStatus),
-            "access.changed" => read(&value, Message::AccessChanged),
-            "error" => read(&value, Message::Error),
-            "goodbye" => read(&value, Message::Goodbye),
-            "order" => read(&value, Message::Order),
-            "position" => read(&value, Message::Position),
-            "snapshot" => Snapshot::from_value(value.clone()).ok().map(Message::Snapshot),
-            _ => None,
-        };
+        let head: Head = serde_json::from_str(text).ok()?;
 
-        known.unwrap_or(Message::Unrecognized(value))
+        match head.kind.as_ref() {
+            "hello" => typed(text, Message::Hello),
+            "subscribed" => typed(text, Message::Subscribed),
+            "unsubscribed" => typed(text, Message::Unsubscribed),
+            "modified" => typed(text, Message::Modified),
+            "reauthorized" => typed(text, Message::Reauthorized),
+            "pong" => typed(text, Message::Pong),
+            "quote" => typed(text, Message::Quote),
+            "account.status" => typed(text, Message::AccountStatus),
+            "source.status" => typed(text, Message::SourceStatus),
+            "access.changed" => typed(text, Message::AccessChanged),
+            "error" => typed(text, Message::Error),
+            "goodbye" => typed(text, Message::Goodbye),
+            "order" => typed(text, Message::Order),
+            "position" => typed(text, Message::Position),
+            "snapshot" => Snapshot::from_str(text, head.stream.as_ref()?).ok().map(Message::Snapshot),
+            _ => None,
+        }
     }
+
+    fn unrecognized(text: &str) -> Message {
+        Message::Unrecognized(serde_json::from_str::<Value>(text).unwrap_or_else(|_| Value::String(text.to_owned())))
+    }
+}
+
+/// What is read of a frame before its type: the `type`, and the `stream` a snapshot is for. Anything else is skipped, not built.
+#[derive(Deserialize)]
+struct Head<'a> {
+    #[serde(rename = "type", borrow, default, deserialize_with = "text_or_nothing")]
+    kind: std::borrow::Cow<'a, str>,
+    #[serde(borrow, default, deserialize_with = "text_or_none")]
+    stream: Option<std::borrow::Cow<'a, str>>,
+}
+
+/// A `type` that is not text reads as no type (the frame is then unrecognized, as before).
+fn text_or_nothing<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<std::borrow::Cow<'de, str>, D::Error> {
+    Ok(text_or_none(deserializer)?.unwrap_or_default())
+}
+
+/// A `stream` that is not text reads as none.
+fn text_or_none<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<std::borrow::Cow<'de, str>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Text<'a> {
+        #[serde(borrow)]
+        Text(std::borrow::Cow<'a, str>),
+        Other(serde::de::IgnoredAny),
+    }
+
+    Ok(match Text::deserialize(deserializer)? {
+        Text::Text(text) => Some(text),
+        Text::Other(_) => None,
+    })
 }
 
 impl Serialize for Message {
@@ -892,5 +939,123 @@ impl Serialize for Message {
         };
 
         value.serialize(serializer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{json, Value};
+
+    use super::{Message, SnapshotData};
+
+    // Frames of the real gateway (the contract tests replay the whole set through a stream).
+    const HELLO: &str = r#"{"type":"hello","protocol":"traderspost.stream.v1","session_id":"ses_00000000000000000001","expires_at":"2026-12-20T13:18:37.178Z","heartbeat_interval_ms":25000,"limits":{"max_connections":2,"max_subscriptions":25,"max_symbols":100,"max_message_bytes":16384},"accounts":[{"connection_account_id":"00000000-0000-4000-8000-000000000001","mode":"paper","broker_slug":"alpaca","platform_broker_slug":"alpaca","channels":["orders","positions"]}],"sources":[],"ts":"2026-12-20T13:03:37.178Z"}"#;
+    const ORDERS: &str = r#"{"type":"snapshot","subscription_id":"sub_1","connection_account_id":"00000000-0000-4000-8000-000000000001","mode":"paper","broker_slug":"alpaca","platform_broker_slug":"alpaca","stream":"orders","seq":1,"as_of":"2026-12-20T13:03:37.398Z","reason":"subscribe","part":1,"parts":1,"data":[{"id":"00000000-0000-4000-8000-000000000003","symbol":"BTC-USD","asset_class":"crypto","side":"buy","instruction":"buy","type":"limit","status":"new","quantity":"0.001","filled_quantity":"0","notional":null,"estimated_quantity":null,"limit_price":"46472.3","stop_price":null,"trail_type":null,"trail_price":null,"trail_percent":null,"time_in_force":"gtc","good_until_date":null,"extended_hours":false,"client_order_id":"00000000-0000-4000-8000-000000000004","order_class":"simple","option_type":null,"expiration_date":null,"average_fill_price":null,"fees":null,"fee_currency":null,"reject_reason":null,"parent_order_id":null,"replaces":"00000000-0000-4000-8000-000000000005","replaced_by":null,"created_at":"2026-12-20T13:02:29.162Z","submitted_at":"2026-12-20T13:02:29.215Z","filled_at":null,"expired_at":null,"canceled_at":null,"failed_at":null,"replaced_at":null,"legs":[]}],"ts":"2026-12-20T13:03:37.398Z"}"#;
+    const POSITIONS: &str = r#"{"type":"snapshot","subscription_id":"sub_1","connection_account_id":"00000000-0000-4000-8000-000000000001","mode":"paper","broker_slug":"alpaca","platform_broker_slug":"alpaca","stream":"positions","seq":1,"as_of":"2026-12-20T13:03:37.398Z","reason":"subscribe","part":1,"parts":1,"data":[{"symbol":"BTC-USD","asset_class":"crypto","side":"long","quantity":"0.001995","average_entry_price":"46533.561","unrealized_pl":"-0.021268","market_value":"92.813186"}],"ts":"2026-12-20T13:03:37.398Z"}"#;
+    const QUOTE: &str = r#"{"type":"quote","subscriptions":["sub_1"],"source":{"connection_account_id":"00000000-0000-4000-8000-000000000002","mode":"live","broker_slug":"crypto-com","platform_broker_slug":"crypto-com"},"data":{"symbol":"BTC-USD","asset_class":"crypto","bid":"46523.05","ask":"46523.06","last":"46527","mark":null,"quoted_at":"2026-12-20T13:03:38.060Z","status":"realtime","source":"Crypto.com"},"ts":"2026-12-20T13:03:38.175Z"}"#;
+    const ACCOUNT_STATUS: &str = r#"{"type":"account.status","ts":"2026-12-20T07:35:41.227Z","connection_account_id":"00000000-0000-4000-8000-000000000001","mode":"paper","broker_slug":"alpaca","platform_broker_slug":"alpaca","channel":"orders","state":"open","since":"2026-12-20T07:35:41.227Z"}"#;
+    const ERROR: &str = r#"{"type":"error","ts":"2026-12-20T13:03:37.180Z","id":"s1","code":"not_found","message":"Unknown account."}"#;
+
+    fn frames() -> Vec<Value> {
+        [HELLO, ORDERS, POSITIONS, QUOTE, ACCOUNT_STATUS, ERROR].iter().map(|frame| serde_json::from_str(frame).unwrap()).collect()
+    }
+
+    #[test]
+    fn every_real_frame_is_read_as_its_own_type() {
+        let mut kinds = std::collections::BTreeSet::new();
+
+        for frame in frames() {
+            let message = Message::parse(&frame.to_string());
+
+            assert!(!matches!(message, Message::Unrecognized(_)), "not read: {frame}");
+            assert_eq!(message.kind(), frame["type"].as_str().unwrap());
+            kinds.insert(message.kind().to_owned());
+        }
+
+        assert_eq!(kinds.len(), 5);
+    }
+
+    #[test]
+    fn snapshots_carry_typed_items_of_a_known_stream_and_json_of_an_unknown_one() {
+        let snapshots: Vec<Message> = frames().iter().filter(|frame| frame["type"] == "snapshot").map(|frame| Message::parse(&frame.to_string())).collect();
+
+        assert!(snapshots.iter().any(|message| matches!(message, Message::Snapshot(snapshot) if matches!(snapshot.data, SnapshotData::Orders(_)))));
+        assert!(snapshots.iter().any(|message| matches!(message, Message::Snapshot(snapshot) if matches!(snapshot.data, SnapshotData::Positions(_)))));
+
+        let mut frame = frames().into_iter().find(|frame| frame["type"] == "snapshot").unwrap();
+        frame["stream"] = json!("futures");
+        frame["data"] = json!([{ "anything": 1 }]);
+
+        match Message::parse(&frame.to_string()) {
+            Message::Snapshot(snapshot) => match snapshot.data {
+                SnapshotData::Unrecognized { stream, items } => {
+                    assert_eq!(stream, "futures");
+                    assert_eq!(items, vec![json!({ "anything": 1 })]);
+                }
+                other => panic!("not unrecognized: {other:?}"),
+            },
+            other => panic!("not a snapshot: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_snapshot_with_a_bad_item_or_no_text_stream_is_unrecognized_as_it_came() {
+        let frame = frames().into_iter().find(|frame| frame["type"] == "snapshot" && frame["stream"] == "orders").unwrap();
+
+        let mut bad_item = frame.clone();
+        bad_item["data"] = json!([{ "id": [] }]);
+        assert!(matches!(Message::parse(&bad_item.to_string()), Message::Unrecognized(value) if value == bad_item));
+
+        let mut bad_stream = frame;
+        bad_stream["stream"] = json!(7);
+        assert!(matches!(Message::parse(&bad_stream.to_string()), Message::Unrecognized(value) if value == bad_stream));
+    }
+
+    #[test]
+    fn what_is_not_a_known_message_is_unrecognized_as_it_came() {
+        let unknown = r#"{"type":"future.thing","extra":[1,2]}"#;
+        assert!(matches!(Message::parse(unknown), Message::Unrecognized(value) if value == json!({ "type": "future.thing", "extra": [1, 2] })));
+        assert_eq!(Message::parse(unknown).kind(), "future.thing");
+
+        // A known type whose fields do not read, a type that is not text, no type, and what is not an object.
+        for text in [r#"{"type":"quote"}"#, r#"{"type":7}"#, r#"{"a":1}"#, "[1]", "null", "7"] {
+            let expected: Value = serde_json::from_str(text).unwrap();
+
+            assert!(matches!(Message::parse(text), Message::Unrecognized(value) if value == expected), "{text}");
+        }
+
+        // Not JSON at all: the text itself.
+        for text in ["", "{\"type\":", "not json"] {
+            assert!(matches!(Message::parse(text), Message::Unrecognized(Value::String(value)) if value == text), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_frame_that_repeats_a_json_key_it_reads_is_unrecognized_as_it_came_never_guessed() {
+        // The repeated key is in the frame, in a nested object, and in an item of a snapshot: the frame is not read as its type,
+        // because which value a repeated key means is not for the SDK to choose. It is `Unrecognized`, with the JSON as a parser
+        // that keeps the last value of a key reads it.
+        let repeated = [
+            QUOTE.replacen(r#"{"type":"quote","#, r#"{"type":"quote","type":"quote","#, 1),
+            QUOTE.replacen(r#""data":{"symbol":"BTC-USD","#, r#""data":{"symbol":"BTC-USD","symbol":"ETH-USD","#, 1),
+            QUOTE.replacen(r#""subscriptions":["sub_1"],"#, r#""subscriptions":["sub_1"],"subscriptions":["sub_2"],"#, 1),
+            ORDERS.replacen(r#""stream":"orders","#, r#""stream":"orders","stream":"positions","#, 1),
+            ORDERS.replacen(r#""symbol":"BTC-USD","#, r#""symbol":"BTC-USD","symbol":"ETH-USD","#, 1),
+        ];
+
+        for text in repeated {
+            let Message::Unrecognized(value) = Message::parse(&text) else { panic!("read as a message: {text}") };
+
+            assert_eq!(value, serde_json::from_str::<Value>(&text).unwrap(), "{text}");
+        }
+    }
+
+    #[test]
+    fn unknown_fields_and_an_escaped_type_do_not_stop_a_known_message() {
+        let mut frame = frames().into_iter().find(|frame| frame["type"] == "quote").unwrap();
+        frame["added_later"] = json!({ "nested": [1, 2, 3] });
+        let text = frame.to_string().replace("\"type\":\"quote\"", "\"type\":\"qu\\u006fte\"");
+
+        assert!(matches!(Message::parse(&text), Message::Quote(_)), "{text}");
     }
 }

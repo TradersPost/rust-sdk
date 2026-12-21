@@ -1,0 +1,48 @@
+# Publishes this SDK to crates.io when a release is published in this repository (the release a TradersPost SDK release creates with its
+# tag vX.Y.Z), or by hand from the Actions tab with the tag to publish. It uses crates.io trusted publishing: no token is stored; after the first release (which is published by hand to create the crate) register this repository, the workflow file publish.yml and the environment release as a trusted publisher of the crate on crates.io. The package is generated: this file comes
+# from the TradersPost repository, so change it there, not here.
+#
+# A published version is never replaced, so the job first checks that the tag is the version the package says it is.
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to publish, such as v0.3.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  publish:
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: The tag is the version of the crate
+        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)" = "$TAG"
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

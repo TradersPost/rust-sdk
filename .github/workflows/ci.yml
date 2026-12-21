@@ -44,8 +44,7 @@ jobs:
           workspaces: |
             .
             contract-tests
-            examples/quickstart
-            examples/streaming
+            examples
       - run: cargo check
       - run: cargo check --features streaming
       - name: Unit tests and the documentation examples (rustdoc), which `cargo test` runs after the unit tests
@@ -53,20 +52,18 @@ jobs:
         run: cargo test --features streaming,testing
       - name: The crate packages and builds from its package
         run: cargo package
-      - name: The README quick start is the example, and the example compiles
+      - name: The README quick start is the example, and the examples compile
         run: |
-          node contract/check-readme.js README.md examples/quickstart/src/main.rs rust
-          cargo check --manifest-path examples/quickstart/Cargo.toml
-          cargo check --manifest-path examples/streaming/Cargo.toml
-      - name: Start the contract mock of the TradersPost API
+          node contract/check-readme.js README.md examples/src/quickstart.rs rust
+          cargo check --manifest-path examples/Cargo.toml --bins
+      - name: Start the contract mock of the API
+        timeout-minutes: 5
+        shell: bash
         run: |
           nohup node contract/server.js 8089 > mock.log 2>&1 &
-          for _ in $(seq 1 50); do
-            curl -sf http://127.0.0.1:8089/__requests > /dev/null && exit 0
-            sleep 0.2
-          done
+          for _ in $(seq 1 50); do curl -fsS http://127.0.0.1:8089/__requests >/dev/null && exit 0; sleep 0.2; done
           cat mock.log
-          echo "the contract mock did not start" >&2
+          echo 'the contract mock did not start' >&2
           exit 1
       - name: Contract tests against the mock API
         timeout-minutes: 5

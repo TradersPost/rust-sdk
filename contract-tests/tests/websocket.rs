@@ -112,3 +112,75 @@ async fn a_503_of_the_handshake_with_retry_after_is_waited_for() {
     assert!(reason.contains("503"), "{reason}");
     stream.close().await;
 }
+
+/// A REST server that answers a streaming session whose addresses are the real ones, and keeps the request line of each request.
+async fn session_server() -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let kept = seen.clone();
+    let body = json!({
+        "subprotocol": "traderspost.v1",
+        "endpoints": {
+            "market": { "url": "wss://api.traderspost.io/stream/market", "ticket": "the-ticket", "expires_at": "2026-01-02T15:05:05Z" },
+            "trading": { "url": "wss://api.traderspost.io/stream/trading", "ticket": "the-ticket", "expires_at": "2026-01-02T15:05:05Z" }
+        },
+        "accounts": [],
+        "limits": { "max_connections": 2, "max_subscriptions": 25, "max_symbols": 100, "max_message_bytes": 16384 }
+    })
+    .to_string();
+
+    tokio::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let (kept, body) = (kept.clone(), body.clone());
+            tokio::spawn(async move {
+                let mut buffer = vec![0u8; 65536];
+                let read = socket.read(&mut buffer).await.unwrap_or(0);
+                kept.lock().unwrap().push(String::from_utf8_lossy(&buffer[..read]).lines().next().unwrap_or_default().to_owned());
+                let answer = format!("HTTP/1.1 201 Created\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+                let _ = socket.write_all(answer.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            });
+        }
+    });
+
+    (format!("http://{address}"), seen)
+}
+
+#[tokio::test]
+async fn the_path_of_the_gateway_is_the_prefix_of_the_stream_path_as_the_path_of_the_base_url_is_for_rest() {
+    for (gateway_path, expected) in [("/prefix", "/prefix/stream/market"), ("/prefix/", "/prefix/stream/market"), ("/a/b", "/a/b/stream/market"), ("", "/stream/market"), ("/", "/stream/market")] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let gateway = format!("ws://{}{gateway_path}", listener.local_addr().unwrap());
+        let paths: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let recorded = paths.clone();
+
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let callback = move |request: &Request, mut response: Response| -> Result<Response, ErrorResponse> {
+                recorded.lock().unwrap().push(request.uri().path().to_owned());
+                response.headers_mut().insert("Sec-WebSocket-Protocol", "traderspost.v1".parse().unwrap());
+
+                Ok(response)
+            };
+            let mut socket = tokio_tungstenite::accept_hdr_async(socket, callback).await.unwrap();
+            socket.send(Message::text(hello())).await.unwrap();
+            socket.send(Message::Close(Some(CloseFrame { code: CloseCode::from(4403), reason: "".into() }))).await.unwrap();
+        });
+
+        // The REST server has a path too: the sessions are asked for at its prefix.
+        let (rest, requests) = session_server().await;
+        let client = Client::builder().token("test-token").base_url(format!("{rest}/rest-prefix/")).gateway_url(gateway).build().unwrap();
+        let mut stream = client.stream(Endpoint::Market).subscribe(Subscription::quotes(["AAPL"])).connect().unwrap();
+
+        assert!(matches!(stream.next().await, Some(Ok(Event::Message(Incoming::Hello(_))))), "{gateway_path:?}");
+        assert!(matches!(stream.next().await, Some(Err(StreamError::AccessRemoved))), "{gateway_path:?}");
+        server.await.unwrap();
+
+        assert_eq!(*paths.lock().unwrap(), vec![expected.to_owned()], "a gateway at {gateway_path:?}");
+        assert_eq!(*requests.lock().unwrap(), vec!["POST /rest-prefix/v1/streaming/sessions HTTP/1.1".to_owned()], "REST honors the path of the base URL");
+    }
+}
