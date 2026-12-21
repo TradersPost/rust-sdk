@@ -86,7 +86,8 @@ impl Subscription {
         self
     }
 
-    /// Take quotes from these market data sources (the ids are in `hello.sources`, such as `massive`).
+    /// Take quotes from these named market data feeds of TradersPost (the ids are in `hello.sources`, such as `massive` and `traderspost`).
+    /// They are not accounts and need none: with only sources named, `accounts` is left out of the subscribe.
     pub fn sources<I, S>(mut self, sources: I) -> Self
     where
         I: IntoIterator<Item = S>,

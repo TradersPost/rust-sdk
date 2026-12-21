@@ -57,12 +57,16 @@
 //!
 //! Open one stream on each endpoint to follow quotes and orders; they drop and return independently.
 //!
-//! # Paper accounts cannot stream
+//! # Paper accounts carry quotes only
 //!
-//! A TradersPost Paper account is not streamable: it never appears in the session, and a token whose account has no other broker
-//! account gets `422 no_streamable_accounts` (`Error::code()`) from the session, which ends the stream with [`StreamError::Session`].
-//! Connect a broker account (a broker's own paper account streams, Alpaca Paper for instance) to try the stream, or poll
-//! `connection_accounts().get_broker_account` and the orders and positions of a TradersPost Paper account over REST.
+//! A TradersPost Paper account is an account like any other in the session, with the `quotes` channel only: its quotes arrive
+//! tagged with its `connection_account_id`, for `accounts` `"all"` or when you name it. A token whose only streamable account is a Paper
+//! account gets a market-only session, with no trading endpoint. Orders and positions need a broker account that streams (a broker's
+//! own paper account, Alpaca Paper for instance): naming a Paper account for them is refused with `insufficient_scope`, and without such
+//! an account `Endpoint::Trading` ends with [`StreamError::Session`] wrapping [`Error::Config`](crate::Error::Config) ("the session has
+//! no trading endpoint"). A token with only `stream:trading` and no account that streams orders gets `422 no_streamable_accounts`
+//! (`Error::code()`). Poll `connection_accounts().get_broker_account` and the orders and positions of a TradersPost Paper account over
+//! REST instead. TradersPost's own market data feeds stay available by name with [`Subscription::sources`] (the ids are in `hello.sources`).
 //!
 //! # Another gateway, another CA
 //!
