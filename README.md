@@ -16,7 +16,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 cargo add traderspost
 ```
 
-or `traderspost = "0.2"` in `Cargo.toml`. The code says `use traderspost::Client;`.
+or `traderspost = "0.3.0"` in `Cargo.toml`. The code says `use traderspost::Client;`.
 
 The client is async and needs a runtime such as [Tokio](https://tokio.rs) to run. Real-time [streaming](#streaming) is the optional cargo feature `streaming`; the TLS library and the minimum Rust version are under [Configuration](#configuration).
 
