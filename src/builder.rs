@@ -1,5 +1,8 @@
 //! `Client::builder()`: the token, the address, the gateway, the timeout and the HTTP client of a [`Client`].
 
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::apis::configuration::Configuration;
@@ -13,14 +16,15 @@ pub const DEFAULT_BASE_URL: &str = "https://api.traderspost.io";
 /// How long a request may take, from sending to the whole answer, before it fails: 30 seconds.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
-const USER_AGENT: &str = concat!("traderspost-rust/", env!("CARGO_PKG_VERSION"));
+pub(crate) const USER_AGENT: &str = concat!("traderspost-rust/", env!("CARGO_PKG_VERSION"));
 
 /// Sets up a [`Client`]. Everything is optional but the token, which is read from the environment variable `TRADERSPOST_TOKEN`
 /// when it is not given (`TRADERSPOST_TOKEN` is the only variable the client reads). The base URL and the gateway are never read from the environment: a stray
 /// variable could send a real token or ticket to another server, so `base_url(..)` and `gateway_url(..)` are the only ways to change them.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct ClientBuilder {
     token: Option<String>,
+    token_provider: Option<TokenProvider>,
     base_url: Option<String>,
     gateway_url: Option<String>,
     timeout: Option<Duration>,
@@ -29,10 +33,75 @@ pub struct ClientBuilder {
     ca_certificate: Option<CaCertificate>,
 }
 
+impl std::fmt::Debug for ClientBuilder {
+    /// Never shows the token.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClientBuilder")
+            .field("token", &self.token.as_ref().map(|_| "[redacted]"))
+            .field("token_provider", &self.token_provider)
+            .field("base_url", &self.base_url)
+            .field("gateway_url", &self.gateway_url)
+            .field("timeout", &self.timeout)
+            .finish_non_exhaustive()
+    }
+}
+
 #[derive(Clone, Debug)]
-enum CaCertificate {
+pub(crate) enum CaCertificate {
     Pem(Vec<u8>),
     File(std::path::PathBuf),
+}
+
+impl CaCertificate {
+    /// The PEM, reading the file when that is what it is.
+    pub(crate) fn pem(self) -> Result<Vec<u8>, Error> {
+        match self {
+            CaCertificate::Pem(pem) => Ok(pem),
+            CaCertificate::File(path) => std::fs::read(&path).map_err(|error| Error::Config(format!("the CA certificate file {} cannot be read: {error}", path.display()))),
+        }
+    }
+}
+
+/// `http` with this certificate authority (PEM) as one more root.
+pub(crate) fn trusting(http: reqwest::ClientBuilder, pem: &[u8]) -> Result<reqwest::ClientBuilder, Error> {
+    let certificate = reqwest::Certificate::from_pem(pem).map_err(|_| Error::Config("the CA certificate is not a valid PEM certificate".to_owned()))?;
+
+    Ok(http.add_root_certificate(certificate))
+}
+
+/// The error of a token provider.
+pub(crate) type ProviderError = Box<dyn std::error::Error + Send + Sync>;
+
+/// The function of [`ClientBuilder::token_provider`].
+#[derive(Clone)]
+pub(crate) struct TokenProvider(Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<String, ProviderError>> + Send>> + Send + Sync>);
+
+impl std::fmt::Debug for TokenProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TokenProvider")
+    }
+}
+
+impl TokenProvider {
+    /// The `Authorization` header of the token to send now; an [`Error::TokenProvider`] when there is none.
+    pub(crate) async fn authorization(&self) -> Result<reqwest::header::HeaderValue, Error> {
+        let token = (self.0)().await.map_err(|source| Error::TokenProvider { message: "the token provider failed".to_owned(), source: Some(source) })?;
+        let none = |message: &str| Error::TokenProvider { message: message.to_owned(), source: None };
+
+        if token.trim().is_empty() {
+            return Err(none("the token provider answered an empty token"));
+        }
+
+        // A header value may hold a tab, which no token does: every control character is refused.
+        if token.trim().chars().any(char::is_control) {
+            return Err(none("the token provider answered a token with a control character"));
+        }
+
+        let mut value = reqwest::header::HeaderValue::from_str(&format!("Bearer {}", token.trim())).map_err(|_| none("the token provider answered a token that is not a valid header value"))?;
+        value.set_sensitive(true);
+
+        Ok(value)
+    }
 }
 
 impl ClientBuilder {
@@ -81,6 +150,36 @@ impl ClientBuilder {
         self
     }
 
+    /// A token that changes while the client lives, in place of [`ClientBuilder::token`]: give exactly one of the two (with a
+    /// provider `TRADERSPOST_TOKEN` is not read). The client calls `provider` before every REST request and before every streaming
+    /// session it creates (a stream's first connection, a renewal, a reconnect). It keeps no value and refreshes nothing: that is
+    /// the provider's work, such as refreshing an OAuth [`TokenSet`](crate::oauth::TokenSet).
+    ///
+    /// A provider that fails, or answers an empty token, fails that call with [`Error::TokenProvider`] before anything is sent, so
+    /// a write is not [`outcome_unknown`](Error::outcome_unknown). A stream that is reconnecting or renewing its session tries
+    /// again after its back-off.
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), traderspost::Error> {
+    /// let client = traderspost::Client::builder()
+    ///     .token_provider(|| async { std::fs::read_to_string("access-token") })
+    ///     .build()?;
+    /// # let _ = client; Ok(()) }
+    /// ```
+    pub fn token_provider<F, Fut, E>(mut self, provider: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<String, E>> + Send + 'static,
+        E: Into<Box<dyn std::error::Error + Send + Sync>>,
+    {
+        self.token_provider = Some(TokenProvider(Arc::new(move || {
+            let token = provider();
+
+            Box::pin(async move { token.await.map_err(Into::into) })
+        })));
+        self
+    }
+
     /// Sends the requests to another server than `https://api.traderspost.io` (a test server, a proxy). It is never read from the
     /// environment: only this call changes it.
     pub fn base_url(mut self, base_url: impl Into<String>) -> Self {
@@ -126,14 +225,20 @@ impl ClientBuilder {
     /// [`Error::Config`] when there is no token (none given and `TRADERSPOST_TOKEN` is not set, or it is empty), the base URL is
     /// not an http or https URL, the gateway URL is not a `ws`, `wss`, `http` or `https` URL, or the HTTP client cannot be built.
     pub fn build(self) -> Result<Client, Error> {
-        let token = match self.token {
-            Some(token) => token,
-            None => std::env::var("TRADERSPOST_TOKEN").unwrap_or_default(),
-        };
+        let token = match (self.token, &self.token_provider) {
+            (Some(_), Some(_)) => return Err(Error::Config("give either token or token_provider, not both".to_owned())),
+            (None, Some(_)) => None,
+            (token, None) => {
+                let token = token.unwrap_or_else(|| std::env::var("TRADERSPOST_TOKEN").unwrap_or_default());
 
-        if token.trim().is_empty() {
-            return Err(Error::Config("no API token: pass one to the builder or set TRADERSPOST_TOKEN".to_owned()));
-        }
+                if token.trim().is_empty() {
+                    return Err(Error::Config("no API token: pass one to the builder or set TRADERSPOST_TOKEN".to_owned()));
+                }
+
+                // As a token of a provider is: one read from a file ends in a line break, which no header takes.
+                Some(token.trim().to_owned())
+            }
+        };
 
         let base_url = self.base_url.unwrap_or_else(|| DEFAULT_BASE_URL.to_owned());
         let base_url = base_url.trim().trim_end_matches('/').to_owned();
@@ -148,11 +253,7 @@ impl ClientBuilder {
             .map(|gateway_url| gateway_base(&gateway_url))
             .transpose()?;
 
-        let ca_certificate = match self.ca_certificate {
-            None => None,
-            Some(CaCertificate::Pem(pem)) => Some(pem),
-            Some(CaCertificate::File(path)) => Some(std::fs::read(&path).map_err(|error| Error::Config(format!("the CA certificate file {} cannot be read: {error}", path.display())))?),
-        };
+        let ca_certificate = self.ca_certificate.map(CaCertificate::pem).transpose()?;
 
         if ca_certificate.is_some() && self.http_client.is_some() {
             return Err(Error::Config("a CA certificate is for the HTTP client the SDK builds: add it to your own http_client instead".to_owned()));
@@ -165,8 +266,7 @@ impl ClientBuilder {
                     let mut http = reqwest::Client::builder();
 
                     if let Some(pem) = &ca_certificate {
-                        let certificate = reqwest::Certificate::from_pem(pem).map_err(|_| Error::Config("the CA certificate is not a valid PEM certificate".to_owned()))?;
-                        http = http.add_root_certificate(certificate);
+                        http = trusting(http, pem)?;
                     }
 
                     http.build().map_err(|error| Error::Config(format!("the HTTP client cannot be built: {error}")))?
@@ -175,7 +275,7 @@ impl ClientBuilder {
             ),
         };
 
-        let transport = Transport { timeout };
+        let transport = Transport { timeout, token_provider: self.token_provider };
         let mut configuration = Configuration::new();
         configuration.client = reqwest_middleware::ClientBuilder::new(http_client).with(transport).build();
         configuration.base_path = base_url;
@@ -183,7 +283,7 @@ impl ClientBuilder {
             Some(suffix) if !suffix.trim().is_empty() => format!("{USER_AGENT} {}", suffix.trim()),
             _ => USER_AGENT.to_owned(),
         });
-        configuration.bearer_access_token = Some(token);
+        configuration.bearer_access_token = token;
 
         Ok(Client { configuration, gateway_url, ca_certificate: ca_certificate.map(std::sync::Arc::new) })
     }

@@ -21,7 +21,7 @@ pub struct OptionExpiration {
     /// zero_dte, daily, weekly, monthly, end_of_month, quarterly or leaps, judged by calendar.
     #[serde(rename = "type")]
     pub r#type: models::ExpirationType,
-    /// How many days from today the contract expires.
+    /// Calendar days from today in New York to the date: 0 expires today.
     #[serde(rename = "days_to_expiration")]
     pub days_to_expiration: i32,
     /// The option roots listed on that date: an index has several (SPX on its monthly cycle, SPXW otherwise).

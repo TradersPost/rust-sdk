@@ -149,3 +149,26 @@ async fn the_stream_socket_trusts_a_private_ca_only_when_told_to() {
     assert!(matches!(event, Event::Message(Message::Hello(_))), "{event:?}");
     stream.close().await;
 }
+
+#[tokio::test]
+async fn the_oauth_helpers_trust_a_private_ca_with_the_option_of_the_client() {
+    let authority = authority();
+    let base_url = https_server(&authority).await;
+    let config = || traderspost::oauth::OAuthConfig::new("app").base_url(&base_url);
+
+    let without = traderspost::oauth::OAuth::new(config()).unwrap().protected_resource().await.unwrap_err();
+    assert_eq!(without.kind(), Some(traderspost::ErrorKind::Connection), "{without:?}");
+
+    // The server answers an account, which is no description of a resource: reaching the parser is what says TLS worked.
+    let with = traderspost::oauth::OAuth::new(config().ca_certificate_pem(&authority.pem)).unwrap().protected_resource().await;
+    assert!(!matches!(&with, Err(error) if error.kind() == Some(traderspost::ErrorKind::Connection)), "{with:?}");
+
+    let path = std::env::temp_dir().join(format!("traderspost-oauth-ca-{}.pem", std::process::id()));
+    std::fs::write(&path, &authority.pem).unwrap();
+    let from_file = traderspost::oauth::OAuth::new(config().ca_certificate_file(&path)).unwrap().protected_resource().await;
+    let _ = std::fs::remove_file(&path);
+    assert!(!matches!(&from_file, Err(error) if error.kind() == Some(traderspost::ErrorKind::Connection)), "{from_file:?}");
+
+    let both = traderspost::oauth::OAuth::new(config().ca_certificate_pem(&authority.pem).http_client(reqwest::Client::new()));
+    assert_eq!(both.unwrap_err().kind(), Some(traderspost::ErrorKind::Config));
+}

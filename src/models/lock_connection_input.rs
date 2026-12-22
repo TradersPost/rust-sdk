@@ -19,8 +19,8 @@ pub struct LockConnectionInput {
     #[serde(rename = "duration", default, skip_serializing_if = "Option::is_none")]
     pub duration: Option<models::LockDuration>,
     /// The time the lock ends, as an RFC 3339 time with an offset or Z (`2026-03-20T15:30:00-04:00`), converted to UTC. It has to be in the future and at most 30 days ahead. Send `until` or `duration`, not both.
-    #[serde(rename = "until", default, skip_serializing_if = "Option::is_none")]
-    pub until: Option<chrono::DateTime<chrono::FixedOffset>>,
+    #[serde(rename = "until", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub until: Option<Option<chrono::DateTime<chrono::FixedOffset>>>,
 }
 
 impl LockConnectionInput {

@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CreateStrategyInput {
     /// Which direction buy, sell, add and resize signals may trade: `both` long and short, `long` only long (a sell with no long position to exit is rejected), `short` only short. `reverse` signals ignore it, and `short` needs a broker that can short the asset class. Default: `long`.
-    #[serde(rename = "sides", default, skip_serializing_if = "Option::is_none")]
-    pub sides: Option<models::AllowedSides>,
+    #[serde(rename = "sides", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub sides: Option<Option<models::AllowedSides>>,
     /// When true, a buy or sell for the opposite side exits the open position and opens one on the other side in one signal (long 5, then sell 10: exit 5 and go short 10). When false the opposite signal only exits. `reverse` signals always swap. Default: false.
     #[serde(rename = "sides_swapping_enabled", default, skip_serializing_if = "Option::is_none")]
     pub sides_swapping_enabled: Option<bool>,
@@ -28,74 +28,74 @@ pub struct CreateStrategyInput {
     #[serde(rename = "ignore_exits", default, skip_serializing_if = "Option::is_none")]
     pub ignore_exits: Option<bool>,
     /// What is traded: us_equity (US stocks and ETFs), option (equity and ETF options), index_options (options on an index), futures, crypto (crypto pairs) or forex (currency pairs written BASE/QUOTE, such as EUR/USD). `crypto_futures` is an asset class of orders and positions that a strategy does not trade: it is a 422. It decides which tickers are valid and which settings apply: option contract scanning only applies to option and index_options, extended hours only to us_equity, futures cannot use the dynamic quantity methods, and fractional quantity cannot be used with options, futures or forex. Default: us_equity.
-    #[serde(rename = "asset_class", default, skip_serializing_if = "Option::is_none")]
-    pub asset_class: Option<models::AssetClass>,
+    #[serde(rename = "asset_class", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub asset_class: Option<Option<models::AssetClass>>,
     /// Which option contracts signals trade: `both` buys calls on buy and puts on sell, `call` buys calls on buy and sells calls short on sell, `put` buys puts on buy and sells puts short on sell (see `invert_puts`). Only for `option` and `index_options`.
-    #[serde(rename = "option_type", default, skip_serializing_if = "Option::is_none")]
-    pub option_type: Option<models::OptionTypeFilter>,
+    #[serde(rename = "option_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub option_type: Option<Option<models::OptionTypeFilter>>,
     /// When true, buy and sell are swapped for puts, so they follow the direction of the underlying: buy sells puts short and sell buys puts. Used when `option_type` is `put` or the signal names a put; with `option_type` `both` puts are always inverted. Default: false.
     #[serde(rename = "invert_puts", default, skip_serializing_if = "Option::is_none")]
     pub invert_puts: Option<bool>,
     /// Which contract the option scan picks: `itm` in the money (a call with a strike below the underlying price, a put above it) or `otm` out of the money. Only for `option` and `index_options`.
-    #[serde(rename = "intrinsic_value", default, skip_serializing_if = "Option::is_none")]
-    pub intrinsic_value: Option<models::IntrinsicValue>,
+    #[serde(rename = "intrinsic_value", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub intrinsic_value: Option<Option<models::IntrinsicValue>>,
     /// Limits the option scan to one expiration series: `zero_dte` expires today, `end_of_month` and `quarterly` at the end of a month or quarter, `leaps` are long dated, the others are the series of their name. Empty scans every series. Only for `option` and `index_options`.
-    #[serde(rename = "expiration_type", default, skip_serializing_if = "Option::is_none")]
-    pub expiration_type: Option<models::ExpirationType>,
+    #[serde(rename = "expiration_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub expiration_type: Option<Option<models::ExpirationType>>,
     /// Earliest option expiration to pick: a date (`2026-03-20`) or a relative date such as `+1 month`. Earlier expirations are skipped and the next listed one, within `expiration_type`, is used. Only for `option` and `index_options`.
-    #[serde(rename = "expiration", default, skip_serializing_if = "Option::is_none")]
-    pub expiration: Option<String>,
+    #[serde(rename = "expiration", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub expiration: Option<Option<String>>,
     /// How many strikes around the money to request from the broker when picking a contract, an even number (`12` gives 6 in the money and 6 out of the money). Too few can leave no contract to pick. Only for `option` and `index_options`. Default: 12.
-    #[serde(rename = "strike_count", default, skip_serializing_if = "Option::is_none")]
-    pub strike_count: Option<i32>,
+    #[serde(rename = "strike_count", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub strike_count: Option<Option<i32>>,
     /// Which strike to pick, counted from at the money: `1` is the first strike away, `2` the second. At most half of `strike_count`. Only for `option` and `index_options`.
-    #[serde(rename = "strikes_away", default, skip_serializing_if = "Option::is_none")]
-    pub strikes_away: Option<i32>,
+    #[serde(rename = "strikes_away", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub strikes_away: Option<Option<i32>>,
     /// How the size of each entry is worked out, each method with its own member: `fixed_quantity` takes `quantity`, `amount_per_position` spends `amount_per_position` dollars, `risk_per_position` risks `risk_per_position` dollars at the stop, `risk_percent_per_position` risks that percent of equity at the stop, `percent_of_equity` spends `percent_of_buying_power` percent of equity. Send only the member of the chosen method: values for two methods, or a method without its value, are rejected. On a PATCH that switches the method, send the previous method's member as `null` in the same call (`{\"quantity_calculation_method\": \"amount_per_position\", \"amount_per_position\": \"1000\", \"quantity\": null}`), or it is a `422` that names it. Futures only take `fixed_quantity`.
-    #[serde(rename = "quantity_calculation_method", default, skip_serializing_if = "Option::is_none")]
-    pub quantity_calculation_method: Option<models::QuantityCalculationMethod>,
+    #[serde(rename = "quantity_calculation_method", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub quantity_calculation_method: Option<Option<models::QuantityCalculationMethod>>,
     /// Dollar value of every entry, with `quantity_calculation_method` `amount_per_position`: the quantity is this amount divided by the entry price (`1000` at a price of 100 buys 10).
-    #[serde(rename = "amount_per_position", default, skip_serializing_if = "Option::is_none")]
-    pub amount_per_position: Option<String>,
+    #[serde(rename = "amount_per_position", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub amount_per_position: Option<Option<String>>,
     /// Most dollars to lose if the stop loss is hit, with `quantity_calculation_method` `risk_per_position`: the quantity is this amount divided by the distance between entry and stop. Needs a stop loss, from the setup or the signal, that is not a `pnl` stop loss.
-    #[serde(rename = "risk_per_position", default, skip_serializing_if = "Option::is_none")]
-    pub risk_per_position: Option<String>,
+    #[serde(rename = "risk_per_position", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub risk_per_position: Option<Option<String>>,
     /// Most to lose if the stop loss is hit, as a percent of account equity (`0.25` is 0.25%), with `quantity_calculation_method` `risk_percent_per_position`. Needs a stop loss that is not a `pnl` stop loss, and a broker account to read equity from.
-    #[serde(rename = "risk_percent_per_position", default, skip_serializing_if = "Option::is_none")]
-    pub risk_percent_per_position: Option<String>,
+    #[serde(rename = "risk_percent_per_position", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub risk_percent_per_position: Option<Option<String>>,
     /// Value of every entry as a percent of account equity (`10` is 10%), with `quantity_calculation_method` `percent_of_equity`: the quantity is that value divided by the entry price. Needs a broker account to read equity from.
-    #[serde(rename = "percent_of_buying_power", default, skip_serializing_if = "Option::is_none")]
-    pub percent_of_buying_power: Option<String>,
+    #[serde(rename = "percent_of_buying_power", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub percent_of_buying_power: Option<Option<String>>,
     /// Number of shares, contracts or coins in every entry, with `quantity_calculation_method` `fixed_quantity`. A fraction needs `use_fractional_quantity` and a broker that supports it.
-    #[serde(rename = "quantity", default, skip_serializing_if = "Option::is_none")]
-    pub quantity: Option<String>,
+    #[serde(rename = "quantity", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub quantity: Option<Option<String>>,
     /// Multiplies the quantity a signal carries (`2.5` turns 2 into 5). Applies when `use_signal_quantity` is true, and always to resize signals. A result below 1 is raised to 1 unless `use_fractional_quantity` is on. Empty: no scaling.
-    #[serde(rename = "signal_quantity_multiplier", default, skip_serializing_if = "Option::is_none")]
-    pub signal_quantity_multiplier: Option<String>,
+    #[serde(rename = "signal_quantity_multiplier", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub signal_quantity_multiplier: Option<Option<String>>,
     /// How the take profit leg sent with the entry is set: `percent` of the entry price (`take_profit_percent`), a dollar `amount` from the entry price (`take_profit_amount`) or a `pnl` profit target in dollars (`take_profit_pnl_amount`). Sending only one of those members picks its type, and switching type clears the others. Needs a broker that attaches exit legs to entries. Empty: no take profit.
-    #[serde(rename = "take_profit_value_type", default, skip_serializing_if = "Option::is_none")]
-    pub take_profit_value_type: Option<models::ProfitLossValueType>,
+    #[serde(rename = "take_profit_value_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub take_profit_value_type: Option<Option<models::ProfitLossValueType>>,
     /// Take profit as a percent of the entry price (`10` puts the limit at 110 for a long entry at 100), with `take_profit_value_type` `percent`. Not with `use_fractional_quantity`.
-    #[serde(rename = "take_profit_percent", default, skip_serializing_if = "Option::is_none")]
-    pub take_profit_percent: Option<String>,
+    #[serde(rename = "take_profit_percent", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub take_profit_percent: Option<Option<String>>,
     /// Take profit as a dollar distance from the entry price (`10` puts the limit at 110 for a long entry at 100), with `take_profit_value_type` `amount`.
-    #[serde(rename = "take_profit_amount", default, skip_serializing_if = "Option::is_none")]
-    pub take_profit_amount: Option<String>,
+    #[serde(rename = "take_profit_amount", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub take_profit_amount: Option<Option<String>>,
     /// Take profit as a profit target in dollars for the whole position, turned into a price with the planned quantity and the point value of the symbol (the contract multiplier for options), with `take_profit_value_type` `pnl`.
-    #[serde(rename = "take_profit_pnl_amount", default, skip_serializing_if = "Option::is_none")]
-    pub take_profit_pnl_amount: Option<String>,
+    #[serde(rename = "take_profit_pnl_amount", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub take_profit_pnl_amount: Option<Option<String>>,
     /// How the stop loss leg sent with the entry is set: `percent` of the entry price (`stop_loss_percent`), a dollar `amount` from the entry price (`stop_loss_amount`) or a `pnl` loss cap in dollars (`stop_loss_pnl_amount`, only with `stop_loss_type` `stop` or `stop_limit`). Sending only one of those members picks its type, and switching type clears the others. Default: `percent`.
-    #[serde(rename = "stop_loss_value_type", default, skip_serializing_if = "Option::is_none")]
-    pub stop_loss_value_type: Option<models::ProfitLossValueType>,
+    #[serde(rename = "stop_loss_value_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub stop_loss_value_type: Option<Option<models::ProfitLossValueType>>,
     /// Stop loss as a percent of the entry price (`10` puts the stop at 90 for a long entry at 100), with `stop_loss_value_type` `percent`. Not with `use_fractional_quantity`. For a `trailing_stop` it is the trail, and the broker may limit it further.
-    #[serde(rename = "stop_loss_percent", default, skip_serializing_if = "Option::is_none")]
-    pub stop_loss_percent: Option<String>,
+    #[serde(rename = "stop_loss_percent", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub stop_loss_percent: Option<Option<String>>,
     /// Stop loss as a dollar distance from the entry price (`10` puts the stop at 90 for a long entry at 100), with `stop_loss_value_type` `amount`. For a `trailing_stop` it is the trail.
-    #[serde(rename = "stop_loss_amount", default, skip_serializing_if = "Option::is_none")]
-    pub stop_loss_amount: Option<String>,
+    #[serde(rename = "stop_loss_amount", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub stop_loss_amount: Option<Option<String>>,
     /// Stop loss as a loss cap in dollars for the whole position, turned into a price with the planned quantity and the point value of the symbol, with `stop_loss_value_type` `pnl`. Not with a `trailing_stop` or with the `risk_per_position` and `risk_percent_per_position` quantity methods.
-    #[serde(rename = "stop_loss_pnl_amount", default, skip_serializing_if = "Option::is_none")]
-    pub stop_loss_pnl_amount: Option<String>,
+    #[serde(rename = "stop_loss_pnl_amount", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub stop_loss_pnl_amount: Option<Option<String>>,
     /// When true, a buy or sell for a ticker that already has an open position on the same side adds to it; when false that signal is rejected. `add` signals always add and `resize` signals ignore it. Default: false.
     #[serde(rename = "allow_add_to_position", default, skip_serializing_if = "Option::is_none")]
     pub allow_add_to_position: Option<bool>,
@@ -106,68 +106,68 @@ pub struct CreateStrategyInput {
     #[serde(rename = "allow_exit_extended_hours", default, skip_serializing_if = "Option::is_none")]
     pub allow_exit_extended_hours: Option<bool>,
     /// Unit of an entry trailing stop: `percent` uses `entry_trail_percent`, `amount` uses `entry_trail_amount`. Only kept with `entry_order_type` `trailing_stop`; another entry order type clears both trail values. Default: `percent`.
-    #[serde(rename = "entry_trail_type", default, skip_serializing_if = "Option::is_none")]
-    pub entry_trail_type: Option<models::AmountOrPercent>,
+    #[serde(rename = "entry_trail_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_trail_type: Option<Option<models::AmountOrPercent>>,
     /// How far an entry trailing stop follows the price, in dollars, with `entry_order_type` `trailing_stop` and `entry_trail_type` `amount`.
-    #[serde(rename = "entry_trail_amount", default, skip_serializing_if = "Option::is_none")]
-    pub entry_trail_amount: Option<String>,
+    #[serde(rename = "entry_trail_amount", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_trail_amount: Option<Option<String>>,
     /// How far an entry trailing stop follows the price, as a percent (`0.5` is 0.5%), with `entry_order_type` `trailing_stop` and `entry_trail_type` `percent`.
-    #[serde(rename = "entry_trail_percent", default, skip_serializing_if = "Option::is_none")]
-    pub entry_trail_percent: Option<String>,
+    #[serde(rename = "entry_trail_percent", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_trail_percent: Option<Option<String>>,
     /// Unit of the entry spread cap: `amount` uses `entry_bid_ask_spread_filter`, `percent` uses `entry_bid_ask_spread_filter_percent`. Only one of the two may be set; sending one clears the other. The cap is off when neither is set, and is not applied for a broker without quotes.
-    #[serde(rename = "entry_bid_ask_spread_value_type", default, skip_serializing_if = "Option::is_none")]
-    pub entry_bid_ask_spread_value_type: Option<models::AmountOrPercent>,
+    #[serde(rename = "entry_bid_ask_spread_value_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_bid_ask_spread_value_type: Option<Option<models::AmountOrPercent>>,
     /// Entry spread cap in the quote currency (`0.02` is 2 cents): an entry is rejected when the live ask minus bid is wider. With `entry_bid_ask_spread_value_type` `amount`. Null turns the cap off.
-    #[serde(rename = "entry_bid_ask_spread_filter", default, skip_serializing_if = "Option::is_none")]
-    pub entry_bid_ask_spread_filter: Option<String>,
+    #[serde(rename = "entry_bid_ask_spread_filter", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_bid_ask_spread_filter: Option<Option<String>>,
     /// Entry spread cap as a percent of the midpoint of bid and ask (`0.5` is 0.5%): an entry is rejected when the live spread is wider. With `entry_bid_ask_spread_value_type` `percent`. Null turns the cap off.
-    #[serde(rename = "entry_bid_ask_spread_filter_percent", default, skip_serializing_if = "Option::is_none")]
-    pub entry_bid_ask_spread_filter_percent: Option<String>,
+    #[serde(rename = "entry_bid_ask_spread_filter_percent", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_bid_ask_spread_filter_percent: Option<Option<String>>,
     /// When true, a signal's `bidAskSpreadFilter` or `bidAskSpreadFilterPercent` (not both) replaces the entry spread cap for that signal; when false it is ignored. Default: true.
     #[serde(rename = "use_signal_entry_bid_ask_spread_filter", default, skip_serializing_if = "Option::is_none")]
     pub use_signal_entry_bid_ask_spread_filter: Option<bool>,
     /// Seconds after which an entry order that is still open is canceled (a partly filled one has its open rest canceled). Null never cancels entries automatically.
-    #[serde(rename = "entry_cancel_after", default, skip_serializing_if = "Option::is_none")]
-    pub entry_cancel_after: Option<i32>,
+    #[serde(rename = "entry_cancel_after", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_cancel_after: Option<Option<i32>>,
     /// When true, a signal's `cancelAfter` (seconds) replaces `entry_cancel_after` for its entry order; when false it is ignored. Default: true.
     #[serde(rename = "use_signal_entry_cancel_after", default, skip_serializing_if = "Option::is_none")]
     pub use_signal_entry_cancel_after: Option<bool>,
     /// Rejects an entry whose signal is older than this many seconds, counted from the signal's `time` or, without it, from when the webhook received it, plus the signal's `delay`. Null turns the check off.
-    #[serde(rename = "entry_reject_after", default, skip_serializing_if = "Option::is_none")]
-    pub entry_reject_after: Option<i32>,
+    #[serde(rename = "entry_reject_after", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_reject_after: Option<Option<i32>>,
     /// When true, a signal's `rejectAfter` (seconds) replaces `entry_reject_after` for entries; when false it is ignored. Default: true.
     #[serde(rename = "use_signal_entry_reject_after", default, skip_serializing_if = "Option::is_none")]
     pub use_signal_entry_reject_after: Option<bool>,
     /// Unit of an exit trailing stop: `percent` uses `exit_trail_percent`, `amount` uses `exit_trail_amount`. Only kept with `exit_order_type` `trailing_stop`; another exit order type clears both trail values. Default: `percent`.
-    #[serde(rename = "exit_trail_type", default, skip_serializing_if = "Option::is_none")]
-    pub exit_trail_type: Option<models::AmountOrPercent>,
+    #[serde(rename = "exit_trail_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_trail_type: Option<Option<models::AmountOrPercent>>,
     /// How far an exit trailing stop follows the price, in dollars, with `exit_order_type` `trailing_stop` and `exit_trail_type` `amount`.
-    #[serde(rename = "exit_trail_amount", default, skip_serializing_if = "Option::is_none")]
-    pub exit_trail_amount: Option<String>,
+    #[serde(rename = "exit_trail_amount", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_trail_amount: Option<Option<String>>,
     /// How far an exit trailing stop follows the price, as a percent (`0.5` is 0.5%), with `exit_order_type` `trailing_stop` and `exit_trail_type` `percent`.
-    #[serde(rename = "exit_trail_percent", default, skip_serializing_if = "Option::is_none")]
-    pub exit_trail_percent: Option<String>,
+    #[serde(rename = "exit_trail_percent", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_trail_percent: Option<Option<String>>,
     /// Seconds after which an exit order that is still open is canceled (a partly filled one has its open rest canceled). Null never cancels exits automatically.
-    #[serde(rename = "exit_cancel_after", default, skip_serializing_if = "Option::is_none")]
-    pub exit_cancel_after: Option<i32>,
+    #[serde(rename = "exit_cancel_after", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_cancel_after: Option<Option<i32>>,
     /// When true, a signal's `cancelAfter` (seconds) replaces `exit_cancel_after` for its exit order; when false it is ignored. Default: true.
     #[serde(rename = "use_signal_exit_cancel_after", default, skip_serializing_if = "Option::is_none")]
     pub use_signal_exit_cancel_after: Option<bool>,
     /// Unit of the exit spread cap: `amount` uses `exit_bid_ask_spread_filter`, `percent` uses `exit_bid_ask_spread_filter_percent`. Only one of the two may be set; sending one clears the other. The cap is off when neither is set, and is not applied for a broker without quotes.
-    #[serde(rename = "exit_bid_ask_spread_value_type", default, skip_serializing_if = "Option::is_none")]
-    pub exit_bid_ask_spread_value_type: Option<models::AmountOrPercent>,
+    #[serde(rename = "exit_bid_ask_spread_value_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_bid_ask_spread_value_type: Option<Option<models::AmountOrPercent>>,
     /// Exit spread cap in the quote currency (`0.02` is 2 cents): an exit is rejected when the live ask minus bid is wider. With `exit_bid_ask_spread_value_type` `amount`. Null turns the cap off.
-    #[serde(rename = "exit_bid_ask_spread_filter", default, skip_serializing_if = "Option::is_none")]
-    pub exit_bid_ask_spread_filter: Option<String>,
+    #[serde(rename = "exit_bid_ask_spread_filter", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_bid_ask_spread_filter: Option<Option<String>>,
     /// Exit spread cap as a percent of the midpoint of bid and ask (`0.5` is 0.5%): an exit is rejected when the live spread is wider. With `exit_bid_ask_spread_value_type` `percent`. Null turns the cap off.
-    #[serde(rename = "exit_bid_ask_spread_filter_percent", default, skip_serializing_if = "Option::is_none")]
-    pub exit_bid_ask_spread_filter_percent: Option<String>,
+    #[serde(rename = "exit_bid_ask_spread_filter_percent", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_bid_ask_spread_filter_percent: Option<Option<String>>,
     /// When true, a signal's `bidAskSpreadFilter` or `bidAskSpreadFilterPercent` (not both) replaces the exit spread cap for that signal; when false it is ignored. Default: true.
     #[serde(rename = "use_signal_exit_bid_ask_spread_filter", default, skip_serializing_if = "Option::is_none")]
     pub use_signal_exit_bid_ask_spread_filter: Option<bool>,
     /// Rejects an exit whose signal is older than this many seconds, counted from the signal's `time` or, without it, from when the webhook received it, plus the signal's `delay`. Null turns the check off.
-    #[serde(rename = "exit_reject_after", default, skip_serializing_if = "Option::is_none")]
-    pub exit_reject_after: Option<i32>,
+    #[serde(rename = "exit_reject_after", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_reject_after: Option<Option<i32>>,
     /// When true, a signal's `rejectAfter` (seconds) replaces `exit_reject_after` for exits; when false it is ignored. Default: true.
     #[serde(rename = "use_signal_exit_reject_after", default, skip_serializing_if = "Option::is_none")]
     pub use_signal_exit_reject_after: Option<bool>,
@@ -175,26 +175,26 @@ pub struct CreateStrategyInput {
     #[serde(rename = "cancel_enabled", default, skip_serializing_if = "Option::is_none")]
     pub cancel_enabled: Option<bool>,
     /// With `cancel_enabled`: the most seconds to wait for the canceled orders to close. If they are still open the trade fails and the new order is not sent. Null: 120.
-    #[serde(rename = "cancel_wait_timeout", default, skip_serializing_if = "Option::is_none")]
-    pub cancel_wait_timeout: Option<i32>,
+    #[serde(rename = "cancel_wait_timeout", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub cancel_wait_timeout: Option<Option<i32>>,
     /// When one signal exits a position and enters the other side: the most seconds to wait for the exit to fill before sending the entry. If it does not fill, the trade fails and no entry is sent. Null: 120.
-    #[serde(rename = "exit_wait_timeout", default, skip_serializing_if = "Option::is_none")]
-    pub exit_wait_timeout: Option<i32>,
+    #[serde(rename = "exit_wait_timeout", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_wait_timeout: Option<Option<i32>>,
     /// When true, a trade that fails before any order is sent is retried, as set by `retry_max_retries`, `retry_delay_milliseconds`, `retry_multiplier` and `retry_max_delay_milliseconds`. A trade is never retried after an order was sent. Default: false.
     #[serde(rename = "retry_failed_to_plan", default, skip_serializing_if = "Option::is_none")]
     pub retry_failed_to_plan: Option<bool>,
     /// With `retry_failed_to_plan`: how many times to retry before giving up.
-    #[serde(rename = "retry_max_retries", default, skip_serializing_if = "Option::is_none")]
-    pub retry_max_retries: Option<i32>,
+    #[serde(rename = "retry_max_retries", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub retry_max_retries: Option<Option<i32>>,
     /// With `retry_failed_to_plan`: milliseconds to wait before the first retry (`1000` is one second).
-    #[serde(rename = "retry_delay_milliseconds", default, skip_serializing_if = "Option::is_none")]
-    pub retry_delay_milliseconds: Option<i32>,
+    #[serde(rename = "retry_delay_milliseconds", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub retry_delay_milliseconds: Option<Option<i32>>,
     /// With `retry_failed_to_plan`: each retry waits this many times longer than the one before (a delay of 1000 and a multiplier of 2 retry after 1, 2 and 4 seconds).
-    #[serde(rename = "retry_multiplier", default, skip_serializing_if = "Option::is_none")]
-    pub retry_multiplier: Option<String>,
+    #[serde(rename = "retry_multiplier", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub retry_multiplier: Option<Option<String>>,
     /// With `retry_failed_to_plan`: the longest wait between retries in milliseconds, however far `retry_multiplier` grows the delay.
-    #[serde(rename = "retry_max_delay_milliseconds", default, skip_serializing_if = "Option::is_none")]
-    pub retry_max_delay_milliseconds: Option<i32>,
+    #[serde(rename = "retry_max_delay_milliseconds", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub retry_max_delay_milliseconds: Option<Option<i32>>,
     /// When true, only one trade at a time runs for the same broker account and symbol: a second one waits until the first has sent its orders (it does not wait for fills). Cannot be turned off for brokers that take one order at a time, such as Interactive Brokers. Default: false for a strategy; a new subscription takes its strategy's value when the strategy applies `defaults`, else true.
     #[serde(rename = "trade_locking_enabled", default, skip_serializing_if = "Option::is_none")]
     pub trade_locking_enabled: Option<bool>,
@@ -205,38 +205,38 @@ pub struct CreateStrategyInput {
     #[serde(rename = "use_fractional_quantity", default, skip_serializing_if = "Option::is_none")]
     pub use_fractional_quantity: Option<bool>,
     /// IANA timezone (`America/New_York`, `UTC`) in which the `from` and `to` times of `trading_windows` are read. Empty: UTC.
-    #[serde(rename = "timezone", default, skip_serializing_if = "Option::is_none")]
-    pub timezone: Option<String>,
+    #[serde(rename = "timezone", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub timezone: Option<Option<String>>,
     /// When true, exit and cancel signals run outside `trading_windows` too; entries still need an open window. When false every signal outside the windows is ignored. Default: false.
     #[serde(rename = "allow_exit_outside_trading_windows", default, skip_serializing_if = "Option::is_none")]
     pub allow_exit_outside_trading_windows: Option<bool>,
     /// Which quote price prices an entry order when the signal carries none: `ask_bid` the ask for buys and the bid for sells, `mark` the midpoint of bid and ask, `last` the last trade, or the `ask` or `bid`. A broker without quotes needs a price in every signal. Default: `mark`.
-    #[serde(rename = "entry_market_price_type", default, skip_serializing_if = "Option::is_none")]
-    pub entry_market_price_type: Option<models::MarketPriceType>,
+    #[serde(rename = "entry_market_price_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_market_price_type: Option<Option<models::MarketPriceType>>,
     /// Which quote price prices an exit order when the signal carries none: `ask_bid` the ask for buys and the bid for sells, `mark` the midpoint of bid and ask, `last` the last trade, or the `ask` or `bid`. A broker without quotes needs a price in every signal. Default: `mark`.
-    #[serde(rename = "exit_market_price_type", default, skip_serializing_if = "Option::is_none")]
-    pub exit_market_price_type: Option<models::MarketPriceType>,
+    #[serde(rename = "exit_market_price_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_market_price_type: Option<Option<models::MarketPriceType>>,
     /// Offset in the quote currency for `breakeven` exit signals: the exit price is the average entry price plus this for a long position and minus it for a short. Only used with a `stop` or `stop_limit` exit order type and a broker that reports the average entry price. Empty: exactly the average entry.
-    #[serde(rename = "exit_breakeven_offset", default, skip_serializing_if = "Option::is_none")]
-    pub exit_breakeven_offset: Option<String>,
+    #[serde(rename = "exit_breakeven_offset", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_breakeven_offset: Option<Option<String>>,
     /// The hours in which signals are accepted, read in `timezone`. Each window is an object with `days` (1 Monday to 7 Sunday), `from` and `to` (`HH:MM:SS`, `to` after `from`; use two windows to span midnight). Signals outside every window are ignored, except as `allow_exit_outside_trading_windows` allows. Sending the list replaces every window; an empty list accepts signals at any time.
-    #[serde(rename = "trading_windows", default, skip_serializing_if = "Option::is_none")]
-    pub trading_windows: Option<Vec<models::TradingWindowInput>>,
+    #[serde(rename = "trading_windows", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub trading_windows: Option<Option<Vec<models::TradingWindowInput>>>,
     /// Order type of entries: `market` fills at the current price, `limit` at the price or better, `stop` turns into a market order at the stop price, `stop_limit` into a limit order, `trailing_stop` follows the price (set `entry_trail_type` and its trail value). Must be one the broker supports (`GET /v1/brokers/{id}/capabilities`); a signal order type the broker cannot take falls back to this one. Default: `limit`.
-    #[serde(rename = "entry_order_type", default, skip_serializing_if = "Option::is_none")]
-    pub entry_order_type: Option<models::OrderType>,
+    #[serde(rename = "entry_order_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_order_type: Option<Option<models::OrderType>>,
     /// Order type of exits: `market` fills at the current price, `limit` at the price or better, `stop` turns into a market order at the stop price, `stop_limit` into a limit order, `trailing_stop` follows the price (set `exit_trail_type` and its trail value). Must be one the broker supports (`GET /v1/brokers/{id}/capabilities`). Default: `limit`.
-    #[serde(rename = "exit_order_type", default, skip_serializing_if = "Option::is_none")]
-    pub exit_order_type: Option<models::OrderType>,
+    #[serde(rename = "exit_order_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_order_type: Option<Option<models::OrderType>>,
     /// How long an entry order stays working: `day` until the close, `gtc` until canceled, `gtd` until a date, `opg` only at the open, `cls` only at the close, `ioc` fill at once or cancel, `fok` fill all at once or cancel. A value the broker does not support is rejected. Empty: `gtc` or `day`, as fits the broker and order.
-    #[serde(rename = "entry_time_in_force", default, skip_serializing_if = "Option::is_none")]
-    pub entry_time_in_force: Option<models::TimeInForce>,
+    #[serde(rename = "entry_time_in_force", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub entry_time_in_force: Option<Option<models::TimeInForce>>,
     /// How long an exit order stays working: `day` until the close, `gtc` until canceled, `gtd` until a date, `opg` only at the open, `cls` only at the close, `ioc` fill at once or cancel, `fok` fill all at once or cancel. A value the broker does not support is rejected. Empty: `gtc` or `day`, as fits the broker and order.
-    #[serde(rename = "exit_time_in_force", default, skip_serializing_if = "Option::is_none")]
-    pub exit_time_in_force: Option<models::TimeInForce>,
+    #[serde(rename = "exit_time_in_force", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub exit_time_in_force: Option<Option<models::TimeInForce>>,
     /// Order type of the stop loss leg sent with the entry: a `stop` market order, a `stop_limit` order, or a `trailing_stop` that trails by `stop_loss_percent` or `stop_loss_amount` (needs a broker that supports trailing stop legs). Sending a stop loss value without a type picks `stop`; clearing the last value clears the type. Empty: no stop loss.
-    #[serde(rename = "stop_loss_type", default, skip_serializing_if = "Option::is_none")]
-    pub stop_loss_type: Option<models::StopLossOrderType>,
+    #[serde(rename = "stop_loss_type", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub stop_loss_type: Option<Option<models::StopLossOrderType>>,
     /// Switches every `use_signal_*` member at once: true turns them all on, false all off. Turning one of them off also turns this off. Default: true.
     #[serde(rename = "use_signal_settings", default, skip_serializing_if = "Option::is_none")]
     pub use_signal_settings: Option<bool>,
@@ -271,11 +271,11 @@ pub struct CreateStrategyInput {
     #[serde(rename = "use_signal_exit_price", default, skip_serializing_if = "Option::is_none")]
     pub use_signal_exit_price: Option<bool>,
     /// Free text about the strategy.
-    #[serde(rename = "description", default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
+    #[serde(rename = "description", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub description: Option<Option<String>>,
     /// How the strategy is traded: `systematic` when rules generate and place the trades without a person, `discretionary` when a person decides each trade. Informational only. Default: `systematic`.
-    #[serde(rename = "style", default, skip_serializing_if = "Option::is_none")]
-    pub style: Option<models::StrategyStyle>,
+    #[serde(rename = "style", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub style: Option<Option<models::StrategyStyle>>,
     /// Whether subscribers may turn on `auto_submit`, so orders go to their broker without approval. When false, every trade of every subscription waits for `POST /v1/trades/{id}/approve`. Default: true.
     #[serde(rename = "allow_auto_submit", default, skip_serializing_if = "Option::is_none")]
     pub allow_auto_submit: Option<bool>,
@@ -289,20 +289,20 @@ pub struct CreateStrategyInput {
     #[serde(rename = "allow_any_ticker", default, skip_serializing_if = "Option::is_none")]
     pub allow_any_ticker: Option<bool>,
     /// Symbols the webhook accepts when `allow_any_ticker` is false, at most 100, in the format of the asset class.
-    #[serde(rename = "tickers", default, skip_serializing_if = "Option::is_none")]
-    pub tickers: Option<Vec<String>>,
+    #[serde(rename = "tickers", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub tickers: Option<Option<Vec<String>>>,
     /// Who may post signals to the webhook: `any` address, only TradingView servers, only TrendSpider servers, or only the `selected` addresses of `limit_to_ip_addresses`. A restricted webhook cannot take signals sent from the app. Default: `any`.
-    #[serde(rename = "allowed_sender", default, skip_serializing_if = "Option::is_none")]
-    pub allowed_sender: Option<models::AllowedSender>,
+    #[serde(rename = "allowed_sender", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub allowed_sender: Option<Option<models::AllowedSender>>,
     /// IP addresses signals may come from (`203.0.113.5`), used when `allowed_sender` is `selected`.
-    #[serde(rename = "limit_to_ip_addresses", default, skip_serializing_if = "Option::is_none")]
-    pub limit_to_ip_addresses: Option<Vec<String>>,
+    #[serde(rename = "limit_to_ip_addresses", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub limit_to_ip_addresses: Option<Option<Vec<String>>>,
     /// When `emails_to_notify` receive email about this strategy: never, for every signal, entry, exit and failure, or only for failed signals and trades. `everything` and `failures_only` need `emails_to_notify`; `none` clears them. Default: none.
-    #[serde(rename = "notifications_choice", default, skip_serializing_if = "Option::is_none")]
-    pub notifications_choice: Option<models::NotificationChoice>,
+    #[serde(rename = "notifications_choice", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub notifications_choice: Option<Option<models::NotificationChoice>>,
     /// Email addresses that receive the notifications. The recipients set on the account are added to these. Required when `notifications_choice` is `everything` or `failures_only`.
-    #[serde(rename = "emails_to_notify", default, skip_serializing_if = "Option::is_none")]
-    pub emails_to_notify: Option<Vec<String>>,
+    #[serde(rename = "emails_to_notify", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub emails_to_notify: Option<Option<Vec<String>>>,
     /// When true, the trade settings of the strategy (quantity, take profit, stop loss, order types, trading windows and the rest) are copied into every new subscription of it. When false a new subscription starts from the built-in defaults. Default: true.
     #[serde(rename = "defaults", default, skip_serializing_if = "Option::is_none")]
     pub defaults: Option<bool>,

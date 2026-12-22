@@ -31,8 +31,12 @@ pub enum Event {
         delay: Duration,
         /// What ended the connection, with no credential in it.
         reason: String,
+        /// Why the session could not be opened, when that is what failed: an [`Error::TokenProvider`] has the provider's own error as
+        /// its [`source`](std::error::Error::source). `None` for a socket that closed.
+        error: Option<Arc<Error>>,
     },
-    /// The session could not be renewed; it is not asked again: the socket ends with its session and the client reconnects.
+    /// The session could not be renewed. It is asked again only when the token provider failed; otherwise the socket ends with
+    /// its session and the client reconnects.
     RenewalFailed {
         /// What failed.
         reason: String,
@@ -61,6 +65,16 @@ pub enum StreamError {
         /// What happened, with no credential in it.
         message: String,
     },
+    /// The gateway refused a subscribe and no other subscription was accepted or waiting for its answer: the stream would
+    /// deliver nothing. The [`Message::Error`] of the refusal comes just before.
+    SubscriptionRefused {
+        /// The id of the refused subscription ([`SubscriptionId::as_str`]).
+        id: String,
+        /// The `code` of the refusal.
+        code: String,
+        /// Its `message`.
+        message: String,
+    },
     /// The stream is closed: a command cannot be sent to it any more.
     Closed,
 }
@@ -74,6 +88,7 @@ impl fmt::Display for StreamError {
             StreamError::Idle => f.write_str("the server closed the stream as idle (4410)"),
             StreamError::Session(error) => write!(f, "the streaming session could not be opened: {error}"),
             StreamError::Handshake { status, message } => write!(f, "{message} (HTTP {status})"),
+            StreamError::SubscriptionRefused { id, code, message } => write!(f, "the gateway refused subscription {id}, the only one: {code}: {message}"),
             StreamError::Closed => f.write_str("the stream is closed"),
         }
     }
@@ -101,7 +116,7 @@ impl SubscriptionId {
 
 impl fmt::Display for SubscriptionId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.pad(&self.0)
     }
 }
 

@@ -190,7 +190,7 @@ fn order_json() -> Value {
         "id": "o-1", "symbol": "AAPL", "asset_class": "us_equity", "side": "buy", "instruction": "buy", "type": "limit", "status": "new",
         "quantity": "10", "filled_quantity": "0", "notional": null, "estimated_quantity": null, "limit_price": "189.50", "stop_price": null,
         "trail_type": null, "trail_price": null, "trail_percent": null, "time_in_force": "day", "good_until_date": null, "extended_hours": false,
-        "client_order_id": null, "order_class": "simple", "option_type": null, "expiration_date": null, "average_fill_price": null, "fees": null,
+        "client_order_id": null, "order_class": "simple", "underlying_symbol": null, "strike_price": null, "option_type": null, "expiration_date": null, "average_fill_price": null, "fees": null,
         "fee_currency": null, "reject_reason": null, "parent_order_id": null, "replaces": null, "replaced_by": null, "created_at": "2026-01-02T15:04:07Z",
         "submitted_at": null, "filled_at": null, "expired_at": null, "canceled_at": null, "failed_at": null, "replaced_at": null, "legs": []
     })
@@ -214,7 +214,7 @@ async fn next_message(stream: &mut StreamHandle) -> Message {
 async fn next_reconnecting(stream: &mut StreamHandle) -> (u32, Duration, String) {
     loop {
         match next(stream).await {
-            Some(Ok(Event::Reconnecting { attempt, delay, reason })) => return (attempt, delay, reason),
+            Some(Ok(Event::Reconnecting { attempt, delay, reason, .. })) => return (attempt, delay, reason),
             Some(Ok(_)) => {}
             other => panic!("expected a reconnect, got {other:?}"),
         }
@@ -355,7 +355,7 @@ async fn it_types_orders_positions_and_snapshots_and_keeps_what_it_does_not_know
     assert_eq!(position.data.quantity, "-5");
     assert_eq!(position.data.side, traderspost::streaming::Side::Short);
 
-    let position = json!({ "symbol": "AAPL", "asset_class": "us_equity", "side": "long", "quantity": "5", "average_entry_price": "100", "unrealized_pl": "0", "market_value": "500" });
+    let position = json!({ "symbol": "AAPL", "asset_class": "us_equity", "side": "long", "quantity": "5", "average_entry_price": "100", "current_price": null, "underlying_symbol": null, "strike_price": null, "option_type": null, "expiration_date": null, "unrealized_pl": "0", "market_value": "500" });
     peer.send(&with(json!({ "type": "snapshot", "ts": HELLO_TS, "subscription_id": "sub_2", "stream": "positions", "seq": 4, "as_of": HELLO_TS, "reason": "subscribe", "part": 1, "parts": 2, "data": [position] })));
     let Message::Snapshot(snapshot) = next_message(&mut stream).await else { panic!("snapshot") };
     assert_eq!((snapshot.part, snapshot.parts, snapshot.reason), (1, 2, traderspost::streaming::SnapshotReason::Subscribe));
@@ -461,10 +461,10 @@ async fn the_close_codes_that_say_stop_end_the_stream_with_their_error() {
         peer.close(code);
 
         let error = next(&mut stream).await.expect("the error").unwrap_err();
-        let matched = match (&error, expected) {
-            (StreamError::AccessRemoved, "access") | (StreamError::Protocol, "protocol") | (StreamError::Idle, "idle") | (StreamError::Replaced, "replaced") => true,
-            _ => false,
-        };
+        let matched = matches!(
+            (&error, expected),
+            (StreamError::AccessRemoved, "access") | (StreamError::Protocol, "protocol") | (StreamError::Idle, "idle") | (StreamError::Replaced, "replaced")
+        );
         assert!(matched, "{code}: {error:?}");
         assert!(next(&mut stream).await.is_none(), "{code}: nothing follows the error");
         assert_eq!(rig.sessions.opened.load(Ordering::SeqCst), 1, "{code}: it does not reconnect");
@@ -695,6 +695,27 @@ async fn the_control_changes_the_subscriptions_of_a_running_stream() {
     assert!(control.subscribe(Subscription::orders()).await.is_err());
     stream.close().await;
     assert!(matches!(control.set_visible(true).await, Err(StreamError::Closed)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn symbols_changed_before_the_answer_to_the_subscribe_are_sent_when_it_arrives() {
+    let mut rig = Rig::new();
+    let mut stream = rig.builder(Endpoint::Market).subscribe(Subscription::quotes(["AAPL"])).connect().unwrap();
+    let id = stream.subscriptions()[0].clone();
+    let control = stream.control();
+    let mut peer = rig.peer().await;
+    peer.hello();
+    assert_eq!(peer.command("subscribe").await["symbols"], json!(["AAPL"]));
+    next_message(&mut stream).await;
+
+    control.modify_symbols(&id, ["MSFT"], ["AAPL"]).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    peer.send(&json!({ "type": "subscribed", "ts": HELLO_TS, "id": id.as_str(), "subscription_id": "sub_1", "channels": ["quotes"] }));
+
+    let modify = peer.command("modify").await;
+    assert_eq!(modify["subscription_id"], "sub_1");
+    assert_eq!(modify["add_symbols"], json!(["MSFT"]));
+    assert_eq!(modify["remove_symbols"], json!(["AAPL"]));
 }
 
 #[test]

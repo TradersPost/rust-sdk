@@ -1,6 +1,6 @@
 [package]
 name = "traderspost"
-version = "0.3.1"
+version = "0.4.0"
 authors = ["support@traderspost.io"]
 description = "The TradersPost API client for Rust."
 license = "Apache-2.0"
@@ -26,6 +26,8 @@ http = "^1"
 httpdate = "^1"
 tokio = { version = "^1", default-features = false, features = ["time", "rt"] }
 bytes = "^1"
+sha2 = "^0.10"
+getrandom = "^0.3"
 futures-util = { version = "^0.3", default-features = false, features = ["std"] }
 tokio-tungstenite = { version = "0.30", optional = true, default-features = false, features = ["connect"] }
 native-tls = { version = "^0.2", optional = true }

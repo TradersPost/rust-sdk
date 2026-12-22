@@ -29,6 +29,7 @@ pub mod models {
     crate::client::hide_wrapper_types!();
 }
 mod options;
+pub mod oauth;
 mod pager;
 mod response;
 #[cfg(feature = "streaming")]

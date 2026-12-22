@@ -38,7 +38,7 @@ impl NotificationChoice {
 
 impl std::fmt::Display for NotificationChoice {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(self.as_str())
+        f.pad(self.as_str())
     }
 }
 

@@ -4,6 +4,37 @@ What changed in this SDK, newest first.
 
 ## Unreleased
 
+### 2026-12-22 (API description 0cbb87a8ad0e)
+
+**Breaking changes**
+
+- A request can send null to clear a setting: Nullable request fields now tell left out from null. Java: a setter given null sends null (in orders it is still left out), and your own ObjectMapper needs JsonNullableModule. Rust: these fields are Option<Option<T>>, so Some(x) becomes Some(Some(x)) and Some(None) clears. Swift: they are NullEncodable; literals still work, pass .encodeValue(x) for a variable or enum case and .encodeNull to clear.
+- Rust: a stream whose only subscription is refused ends with an error: When the gateway refuses a subscribe and no other subscription is accepted or waiting, the stream yields the error message and then ends with `StreamError::SubscriptionRefused`. Beside a live subscription the refusal stays a message.
+- An unreadable answer to a write leaves its outcome unknown: Error::Decode has two new fields, outcome_unknown and idempotency_key, so a pattern that names its fields needs `..`. For a write, outcome_unknown() is true and idempotency_key() answers the key it was sent with.
+
+**New**
+
+- The OAuth helpers add a dependency for SHA-256: Rust adds the `sha2` and `getrandom` crates; Swift adds `swift-crypto` on Linux, Windows and Android (Apple platforms use CryptoKit). They make the PKCE code challenge and its random verifier.
+- Sign in with OAuth: the helpers for every step: Every SDK now has the OAuth authorization code flow with PKCE that the API supports: build the authorization request, read the redirect (state and issuer checked), trade the code for tokens, renew them, read the server's settings and register an app. Public apps and apps with a secret both work, scopes are typed, a refusal is an `OAuthError` with its code, status and wait, and every address must be `https`. The helpers need no token or client, and the SDK does not store or renew tokens for you.
+- Positions have a current price; option positions and orders name their contract: A position now has `current_price`, null when the broker gives none. An option position has `underlying_symbol`, `strike_price`, `option_type` and `expiration_date`, and an option order and its legs add `underlying_symbol` and `strike_price`. All are null for anything that is not an option, and streamed orders and positions carry them too.
+- Rust: the OAuth helpers take a CA certificate: `OAuthConfig::ca_certificate_pem` and `ca_certificate_file` trust a private certificate authority, as the methods of the same name on the client builder do.
+- Rust: a token provider for access tokens that change while the client lives: `ClientBuilder::token_provider` takes the place of `token`: the client asks your async function before every request and streaming session. A provider that fails sends nothing and fails the call with the new `Error::TokenProvider`. A stream that never connected ends with the error; a connected one asks again.
+
+**Fixed**
+
+- A 409 idempotency_in_progress on a write is an unknown outcome: That answer does not say whether the first call was applied, so the error now reports outcome unknown and carries the key. Do not place the order again under a new key: with Retry-After, wait and repeat with the same key, otherwise read the state first.
+- The reconnect notice of a stream carries what failed: When a session or a connection cannot be opened, the reconnect notice now has the error itself, not only a sentence: a token provider's own error is reachable through it.
+- A huge or negative Retry-After is read safely: A `Retry-After` is read as at most ten years, so a hostile number can no longer overflow a duration or fail the call, and a negative value is no advice at all. The error still carries the wait for you to read.
+- Rust: printing a client builder no longer shows the token: `{:?}` of a `ClientBuilder` shows `[redacted]` in place of the token.
+- Rust: printed enums honor width and alignment: `format!("{:8}", order.side)` pads the model enums, `Scope` and `SubscriptionId` like a string, so table columns line up without `to_string()`.
+- Rust: a write the API calls unknown is an unknown outcome on any status: `outcome_unknown()` is true when the answer to a write says `outcome_unknown: true`, also on a 4xx such as 422 `order_modify_failed`. A preview (dry run) is never of unknown outcome.
+- Symbols changed before the subscribe is answered are not lost: `modify_symbols` called before the gateway answered the subscribe was not sent until the next reconnect. It is now sent when the answer arrives.
+- Rust: a token with a line break around it is trimmed: A token given to the builder, or read from `TRADERSPOST_TOKEN`, with a line break around it is now sent without it instead of failing every call. A redirect URI with a backslash is refused by `ClientMetadataDocument`, as in the other SDKs.
+- A short streaming session is not renewed in a loop: A session that lasts about three minutes or less is now renewed at half the time it has left, and never sooner than ten seconds, instead of at once and again after every answer.
+- A slow reader no longer makes a live stream reconnect: Time spent waiting for your code to take a message no longer counts towards the silence timeout, so a reader that is behind for more than a minute keeps its connection.
+- A stream waits at most an hour because a server asked: A stream that is refused with a `Retry-After` waits the time the server asked for, but never more than one hour, so a wrong or hostile value cannot park the stream for years. The other SDKs already did this.
+- The token provider examples never send a spent refresh token again: They forget the refresh token before they send it and keep the new tokens in memory before they store them, so a failed refresh or store never revokes the sign-in.
+
 ### 2026-12-21 (API description e01f41e68979)
 
 **Breaking changes**

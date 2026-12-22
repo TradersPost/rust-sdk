@@ -30,25 +30,45 @@ pub struct Position {
     /// The average price the position was entered at. A decimal string.
     #[serde(rename = "average_entry_price")]
     pub average_entry_price: String,
+    /// The price of one unit at the broker when the position was read. Null when the broker gives none. A decimal string.
+    #[serde(rename = "current_price", deserialize_with = "Option::deserialize")]
+    pub current_price: Option<String>,
     /// The profit or loss on the position at the broker's current price. Negative for a loss. A decimal string.
     #[serde(rename = "unrealized_pl")]
     pub unrealized_pl: String,
     /// What the position is worth at the broker's current price. A decimal string.
     #[serde(rename = "market_value")]
     pub market_value: String,
+    /// The symbol of the instrument an option is on. Null for a position that is not an option.
+    #[serde(rename = "underlying_symbol", deserialize_with = "Option::deserialize")]
+    pub underlying_symbol: Option<String>,
+    /// The strike price of an option. A decimal string. Null for a position that is not an option.
+    #[serde(rename = "strike_price", deserialize_with = "Option::deserialize")]
+    pub strike_price: Option<String>,
+    /// call or put, for an option. Null otherwise.
+    #[serde(rename = "option_type", deserialize_with = "Option::deserialize")]
+    pub option_type: Option<models::OptionType>,
+    /// The expiration day of an option, as YYYY-MM-DD. Null for a position that is not an option.
+    #[serde(rename = "expiration_date", deserialize_with = "Option::deserialize")]
+    pub expiration_date: Option<String>,
 }
 
 impl Position {
     /// An open position at the broker.
-    pub fn new(symbol: String, asset_class: models::AssetClass, side: models::PositionSide, quantity: String, average_entry_price: String, unrealized_pl: String, market_value: String) -> Position {
+    pub fn new(symbol: String, asset_class: models::AssetClass, side: models::PositionSide, quantity: String, average_entry_price: String, current_price: Option<String>, unrealized_pl: String, market_value: String, underlying_symbol: Option<String>, strike_price: Option<String>, option_type: Option<models::OptionType>, expiration_date: Option<String>) -> Position {
         Position {
             symbol,
             asset_class,
             side,
             quantity,
             average_entry_price,
+            current_price,
             unrealized_pl,
             market_value,
+            underlying_symbol,
+            strike_price,
+            option_type,
+            expiration_date,
         }
     }
 }

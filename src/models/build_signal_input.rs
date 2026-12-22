@@ -16,11 +16,11 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BuildSignalInput {
     /// Only checks that the strategy is one of the account.
-    #[serde(rename = "strategy_id", default, skip_serializing_if = "Option::is_none")]
-    pub strategy_id: Option<uuid::Uuid>,
+    #[serde(rename = "strategy_id", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub strategy_id: Option<Option<uuid::Uuid>>,
     /// `tradingview` (the default) writes TradingView placeholders for the dynamic fields, `generic` the literal JSON.
-    #[serde(rename = "source", default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<models::SignalSource>,
+    #[serde(rename = "source", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub source: Option<Option<models::SignalSource>>,
     /// The signal payload to build the alert from, in the webhook's own names (`ticker`, `action`, `limitPrice`, `takeProfit.percent`...), a JSON object. A member that is missing or wrong is not refused here (an alert can be built from a template that is not complete yet): the answer lists the mistakes in `errors`, as the dry run of a signal does.
     #[serde(rename = "payload")]
     pub payload: models::SignalPayload,

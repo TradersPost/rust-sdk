@@ -1,4 +1,4 @@
-# The examples of the README, compiled by CI against the crate with the `streaming` feature (`cargo check` only: they are never run).
+# The examples of the README, compiled by CI against the crate with the `streaming` feature (`cargo check`; `oauth` can also be run: it talks to a stand-in server on this machine, the others need the real API).
 # One crate for all of them, so the dependencies are built once; each file of `src` is one program (`cargo run --bin stream-quotes`).
 # A crate of its own: a nested Cargo.toml is left out of `cargo package` of the root crate.
 [package]
@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 traderspost = { path = "..", features = ["streaming"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
 
 [[bin]]
 name = "quickstart"
@@ -32,5 +32,9 @@ path = "src/stream-orders.rs"
 [[bin]]
 name = "stream-quotes"
 path = "src/stream-quotes.rs"
+
+[[bin]]
+name = "oauth"
+path = "src/oauth.rs"
 
 [workspace]

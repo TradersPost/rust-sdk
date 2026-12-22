@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+use traderspost::models::{CreateStrategyInput, QuantityCalculationMethod};
 use traderspost::{Client, Error, ErrorKind};
 
 const TOKEN: &str = "contract-test-token";
@@ -583,7 +584,7 @@ fn a_bad_base_url_fails_at_build() {
 }
 
 #[tokio::test]
-async fn a_500_that_kept_the_key_is_unknown_only_for_an_order_or_a_position_write_and_is_never_retryable() {
+async fn a_500_that_says_the_outcome_is_unknown_is_unknown_for_every_write_and_is_never_retryable() {
     let body = r#"{"type":"about:blank","title":"Internal","status":500,"code":"internal_error","detail":"The outcome is unknown.","outcome_unknown":true}"#;
     let (base_url, _) = recording_stub("500 Internal Server Error", "idempotency-key-kept: true\r\n", body.to_owned()).await;
     let client = stub_client(&base_url);
@@ -591,7 +592,7 @@ async fn a_500_that_kept_the_key_is_unknown_only_for_an_order_or_a_position_writ
     let error = client.strategies().enable("strat-1").send().await.unwrap_err();
     let api = error.api().unwrap();
     assert!(api.idempotency_key_kept, "the answer says the key is kept");
-    assert!(!api.outcome_unknown && !error.outcome_unknown(), "a 500 of a write that is not at a broker is not unknown, whatever it says");
+    assert!(api.outcome_unknown && error.outcome_unknown(), "the server says so");
     assert!(!error.retryable());
 
     let order = client.orders().create("acct", order_input()).send().await.unwrap_err();
@@ -1135,7 +1136,7 @@ fn an_enum_value_the_sdk_does_not_know_keeps_its_raw_value_in_a_model_and_goes_b
         "id": "o-1", "symbol": "AAPL", "asset_class": "us_equity", "side": "short_sell_exempt", "instruction": "buy", "type": "iceberg", "status": "pending_review",
         "quantity": "10", "filled_quantity": "0", "notional": null, "estimated_quantity": null, "limit_price": "189.50", "stop_price": null,
         "trail_type": null, "trail_price": null, "trail_percent": null, "time_in_force": "gtd_extended", "good_until_date": null, "extended_hours": false,
-        "client_order_id": null, "order_class": "simple", "option_type": null, "expiration_date": null, "average_fill_price": null, "fees": null,
+        "client_order_id": null, "order_class": "simple", "underlying_symbol": null, "strike_price": null, "option_type": null, "expiration_date": null, "average_fill_price": null, "fees": null,
         "fee_currency": null, "reject_reason": null, "parent_order_id": null, "replaces": null, "replaced_by": null, "created_at": "2026-01-02T15:04:07Z",
         "submitted_at": null, "filled_at": null, "expired_at": null, "canceled_at": null, "failed_at": null, "replaced_at": null, "legs": []
     });
@@ -1166,4 +1167,35 @@ async fn an_id_read_from_a_model_goes_back_as_a_str_parameter() {
 
     let request = seen.lock().unwrap()[0].clone();
     assert!(request.contains("9a4c2e17-3d58-4b60-a1f9-7c0e5d8b3a26"), "{request}");
+}
+
+#[tokio::test]
+async fn a_strategy_setting_cleared_is_sent_as_null_and_one_left_out_is_not_sent() {
+    let _guard = LOCK.lock().await;
+    let Some(base_url) = base_url() else { return };
+    let base_url = base_url.as_str();
+    get_json(base_url, "/__reset").await;
+
+    let changes = CreateStrategyInput {
+        name: "s".to_owned(),
+        quantity_calculation_method: Some(Some(QuantityCalculationMethod::AmountPerPosition)),
+        amount_per_position: Some(Some("1000".to_owned())),
+        quantity: Some(None),
+        take_profit_value_type: Some(None),
+        tickers: Some(None),
+        ..Default::default()
+    };
+    let client = client(base_url);
+    for _ in 0..2 {
+        client.strategies().create(changes.clone()).idempotency_key("key-1").send().await.unwrap();
+    }
+    client.strategies().create(CreateStrategyInput { name: "s".to_owned(), amount_per_position: Some(Some("1000".to_owned())), ..Default::default() }).send().await.unwrap();
+
+    let seen = get_json(base_url, "/__requests").await;
+    let body: Value = serde_json::from_str(seen[0]["body"].as_str().unwrap()).unwrap();
+    assert_eq!(body, serde_json::json!({ "name": "s", "quantity_calculation_method": "amount_per_position", "amount_per_position": "1000", "quantity": null, "take_profit_value_type": null, "tickers": null }));
+    assert_eq!(seen[0]["body"], seen[1]["body"], "a repeat under one key is the same bytes");
+    assert_eq!(serde_json::from_str::<Value>(seen[2]["body"].as_str().unwrap()).unwrap(), serde_json::json!({ "name": "s", "amount_per_position": "1000" }));
+    // Read back, a null stays a null.
+    assert_eq!(serde_json::from_value::<CreateStrategyInput>(body).unwrap(), changes);
 }
