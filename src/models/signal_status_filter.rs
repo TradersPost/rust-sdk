@@ -36,7 +36,7 @@ impl SignalStatusFilter {
 
 impl std::fmt::Display for SignalStatusFilter {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(self.as_str())
+        f.pad(self.as_str())
     }
 }
 

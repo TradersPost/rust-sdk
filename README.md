@@ -8,15 +8,17 @@ read and change your account, strategies, subscriptions, orders and positions fr
 | Package | crate `traderspost` (`use traderspost::Client;`) |
 | Requires | Rust 1.89 or newer |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
-| Status | **Preview.** Version 0.3.1 is published to crates.io. |
+| Status | **Preview.** Version 0.4.0 is published to crates.io. |
 
 ## Install
 
 ```bash
-cargo add traderspost
+cargo add traderspost --features streaming
+cargo add tokio --features macros,rt-multi-thread
 ```
 
-or `traderspost = "0.3.1"` in `Cargo.toml`. The code says `use traderspost::Client;`.
+The `streaming` feature is for [real-time streams](#streaming): leave it out if you only call the REST API. The second line is what a program
+with `#[tokio::main]` needs. Or name `traderspost = "0.4.0"` in `Cargo.toml`. The code says `use traderspost::Client;`.
 
 The client is async and needs a runtime such as [Tokio](https://tokio.rs) to run. Real-time [streaming](#streaming) is the optional cargo feature `streaming`; the TLS library and the minimum Rust version are under [Configuration](#configuration).
 
@@ -36,6 +38,215 @@ and no call ever sends an empty bearer.
 development or staging host, or the token goes to production. The only environment variable the client reads for its
 settings is `TRADERSPOST_TOKEN`: no variable changes the address, so a stray one cannot send your token to another server.
 A token without `write:trading:live` cannot place a live order whatever the address.
+
+## Sign in with OAuth
+
+An app that acts for other people asks each person to approve it instead of asking for their tokens: the OAuth 2.1 authorization code
+flow with PKCE (`S256`), which the API supports with refresh tokens and apps that register themselves. The result is an OAuth access
+token for [Authentication](#authentication): the account of the person who approved, and the scopes they approved.
+`traderspost::oauth::OAuth` has one call for each step and needs neither a token nor a client. It sends nothing for the steps that need no server.
+
+1. **Make the helpers** with your app: `OAuth::new(OAuthConfig::new(client_id))`. An app is a client id you registered (`oauth.register(name, &redirect_uris, ClientAuthMethod::None).await`), or the
+   `https` address of a file it hosts (`ClientMetadataDocument` writes it). A server other than production says where its sign-in
+   page is: read it with `oauth.discover().await` and give it to the helpers with `OAuthConfig::with_metadata(&metadata)`. Reading it checks that
+   the server's `issuer` is exactly the address you asked, character for character. The helpers use `https` for every address; plain
+   `http` is accepted only for `localhost`, `127.0.0.1` and `[::1]`.
+2. **Build the authorization request** with `oauth.new_authorization_request(redirect_uri, &scopes, None, None)`: the address to send the person to, the redirect address you
+   registered, and the scopes you ask for (`Scope` and `Scope::defaults()`; leave them out and the request names none, which the API reads as the
+   two read scopes only; the helpers' default set, which you pass yourself, is read, configuration, paper trading and the two streams,
+   never live trading). It returns `url`, `state` and `code_verifier`. Keep the state and the
+   code verifier on your server, in the person's session, **never in the address or the browser**.
+3. **Send the person to the address.** They sign in to TradersPost and approve or refuse.
+4. **Read the redirect** with `parse_callback(callback_url, state, issuer)`: it gives the code only when the state is the one you kept and the answer
+   comes from the authorization server you asked (the `iss` of RFC 9207). A redirect that repeats `state`, `iss` or `code` is refused.
+   When the person said no, or anything is wrong, it raises `oauth::Error` (its `OAuth` variant holds an `OAuthError`), and the code is not used.
+5. **Trade the code for tokens** with `oauth.exchange(code, redirect_uri, code_verifier, None).await` and the code verifier. A code works once: using it twice is an
+   `invalid_grant` that also revokes the tokens it gave. If the call ends in a connection or timeout error, the server may already have
+   spent the code: start the sign-in again rather than send it twice.
+6. **Use the access token** as the token of the client, where you would pass a personal API token ([Authentication](#authentication)).
+7. **Renew it** with `oauth.refresh(refresh_token, &[], None).await` before it ends (`tokens.expired(margin)` (`margin` is a `Duration`) says when). The refresh token changes at each renewal:
+   **store the new one**, and keep the tokens like passwords. A renewal may ask for fewer scopes than the approval gave, never more.
+   After a connection or timeout error the old refresh token may already be spent, and sending a spent one again revokes the whole
+   grant: if the renewal fails that way, sign the person in again instead of retrying with it.
+   A program that renews by itself (a token provider) therefore forgets the refresh token before it sends it, and keeps the new tokens in
+   memory before it stores them, so a failure of either step never sends a spent token.
+
+The tokens come back as `TokenSet`. The SDK does not store them, does not renew them by itself and does not listen for the
+redirect: your app does, in the way its kind of app does it (a web page, a command line tool on a loopback address, a private-use
+address scheme on a phone). Printing a `TokenSet` or turning it into JSON (`json_encode`, `JSON.stringify`) leaves the
+tokens out on purpose, so store the access token, the refresh token, the expiry and the scopes yourself
+(in an encrypted store, like a password) and rebuild the `TokenSet` from them with `TokenSet::new(access_token, "Bearer", Some(refresh_token), scopes, Some(expires_at))`.
+
+**A server-side app with a secret** (a confidential app) passes it to the helpers (`OAuthConfig::new(client_id).client_secret(secret)`, and `.client_auth(ClientAuthMethod::ClientSecretBasic)` for Basic), which send it in the body of the
+token request, or as HTTP Basic when you choose that: never both. Keep the secret out of source control, as for a token. A public app (a program people
+install, a single-page app) has no secret and relies on PKCE.
+
+**Errors.** Every refusal of an OAuth endpoint is `oauth::Error` (its `OAuth` variant holds an `OAuthError`), and it is not an error of a call of the API. It carries
+`code`, `description`, `status`, `retry_after` and `challenge`: `invalid_grant` (a code or refresh token that is used, expired or revoked: sign the person in again),
+`invalid_client` (a wrong secret), `invalid_scope`, `invalid_target`, and `temporarily_unavailable` with the wait it asks for when the
+token endpoint's limit of 30 requests a minute for each app and address is passed. A server that cannot be reached is the connection or
+timeout error of the SDK, as for any call. The helpers never follow a redirect, because a token request carries a secret: an answer that is
+a redirect is a `bad_response`. If you give the helpers your own HTTP client, it must not follow redirects either.
+
+```rust
+use std::time::Duration;
+
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use traderspost::oauth::{parse_callback, OAuth, OAuthConfig, Scope, DEFAULT_AUTHORIZATION_URL};
+use traderspost::Client;
+
+const REDIRECT_URI: &str = "https://app.example/callback";
+
+// The sign-in of an app, step by step, against a stand-in server on this machine: the credentials are made up and nothing leaves this
+// program. In your app, leave out `base_url` and `authorization_endpoint`, keep the state and the code verifier in the person's session
+// between steps 2 and 4, and send the person to `request.url`.
+// Run: cargo run --bin oauth
+#[tokio::main]
+async fn main() -> Result<(), traderspost::oauth::Error> {
+    let server = fake_server().await;
+
+    if let Err(error) = sign_in(&server).await {
+        match error.oauth_error() {
+            // The person said no (access_denied), a wrong state, a refused code.
+            Some(refusal) => println!("{}: {}", refusal.code, refusal.description),
+            // No answer, a timeout.
+            None => println!("{error}"),
+        }
+
+        return Err(error);
+    }
+
+    Ok(())
+}
+
+async fn sign_in(server: &str) -> Result<(), traderspost::oauth::Error> {
+    // 1. Make the helpers with your app. They need no token and no client.
+    let oauth = OAuth::new(OAuthConfig::new("my-app").client_secret("fake-client-secret").base_url(server).authorization_endpoint(DEFAULT_AUTHORIZATION_URL))?;
+
+    // 2. Build the authorization request: keep state and code_verifier on your server, send the person to url.
+    let request = oauth.new_authorization_request(REDIRECT_URI, &Scope::defaults(), None, None)?;
+    println!("send the person to {}", request.url);
+
+    // 3. The person approves, and the server sends them back to REDIRECT_URI. Here is that address, made up.
+    let callback_url = format!("{REDIRECT_URI}?code=fake-code&state={}&iss={}", encode(&request.state), encode(server));
+
+    // 4. Read the redirect: the code comes only when the state is yours and the answer is from the server you asked.
+    let code = parse_callback(&callback_url, &request.state, server)?;
+
+    // 5. Trade the code for tokens. A code works once.
+    let mut tokens = oauth.exchange(&code, REDIRECT_URI, &request.code_verifier, None).await?;
+
+    // 6. Use the access token: it is the token of a client, for the account of the person who approved.
+    let _client = Client::new(tokens.access_token.clone())?;
+    println!("signed in with the scopes {}", tokens.scopes.iter().map(Scope::as_str).collect::<Vec<_>>().join(" "));
+
+    // 7. Renew before the access token ends, and store the new refresh token: it changes at each renewal. The margin of two hours is
+    // longer than the hour this made-up token lives, so that this example takes the renewal path.
+    if tokens.expired(Duration::from_secs(7200)) {
+        if let Some(refresh_token) = tokens.refresh_token.clone() {
+            tokens = oauth.refresh(&refresh_token, &[], None).await?;
+            println!("renewed, with the scopes {}", tokens.scopes.iter().map(Scope::as_str).collect::<Vec<_>>().join(" "));
+        }
+    }
+
+    Ok(())
+}
+
+fn encode(value: &str) -> String {
+    value.bytes().map(|byte| if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) { char::from(byte).to_string() } else { format!("%{byte:02X}") }).collect()
+}
+
+// A stand-in for the token endpoint: it answers every request with a token that lives an hour and returns its address.
+async fn fake_server() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a local port");
+    let address = format!("http://{}", listener.local_addr().expect("its address"));
+
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut request = Vec::new();
+                let mut chunk = [0u8; 4096];
+
+                // Read the headers, then the body they announce.
+                loop {
+                    let read = socket.read(&mut chunk).await.unwrap_or(0);
+
+                    if read == 0 {
+                        return;
+                    }
+
+                    request.extend_from_slice(&chunk[..read]);
+
+                    if let Some(end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&request[..end]).to_lowercase();
+                        let length = head.lines().find_map(|line| line.strip_prefix("content-length:")).and_then(|value| value.trim().parse::<usize>().ok()).unwrap_or(0);
+
+                        if request.len() >= end + 4 + length {
+                            break;
+                        }
+                    }
+                }
+
+                let body = r#"{"access_token":"fake-access-token","token_type":"Bearer","expires_in":3600,"refresh_token":"fake-refresh-token","scope":"read:account read:trading"}"#;
+                let answer = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+
+                let _ = socket.write_all(answer.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            });
+        }
+    });
+
+    address
+}
+```
+
+[`examples/src/oauth.rs`](examples/src/oauth.rs) is compiled by CI.
+
+**A token that changes while the program runs.** `token_provider` takes the place of `token`: the client asks your function before every
+request and before every streaming session, keeps no value and refreshes nothing. Keep the `TokenSet`, refresh it when it has `expired`
+and return `access_token`. A refresh token works once, and sending a spent one revokes the grant: the mutex makes one refresh at a time,
+the refresh token is taken out before it is sent (a refresh that fails may have spent it, so the person signs in again), and the new
+tokens are kept in memory before they are stored (a store that fails leaves the program with the good ones).
+
+```rust
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::Mutex;
+use traderspost::oauth::{OAuth, TokenSet};
+
+fn client_for(oauth: OAuth, tokens: TokenSet, save: fn(&TokenSet) -> std::io::Result<()>) -> Result<traderspost::Client, traderspost::Error> {
+    let tokens = Arc::new(Mutex::new(tokens));
+
+    traderspost::Client::builder()
+        .token_provider(move || {
+            let (oauth, tokens) = (oauth.clone(), tokens.clone());
+
+            async move {
+                let mut tokens = tokens.lock().await;
+
+                if tokens.expired(Duration::from_secs(60)) {
+                    // Taken, so it is never sent twice.
+                    let spent = tokens.refresh_token.take().ok_or("sign in again: there is no refresh token that is safe to send")?;
+                    *tokens = oauth.refresh(&spent, &[], None).await?; // in memory first
+
+                    if let Err(error) = save(&tokens) { // your storage
+                        eprintln!("the new tokens are not stored: {error}");
+                    }
+                }
+
+                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(tokens.access_token.clone())
+            }
+        })
+        .build()
+}
+```
+
+A provider that fails or returns an empty token fails the call with `Error::TokenProvider` before anything is sent, so a write is never of
+unknown outcome because of it. A stream that has never connected ends with that error; once it has connected, a reconnect or a renewal asks the provider again after its back-off.
+
+**A private certificate authority.** `OAuthConfig` has the same `ca_certificate_pem(..)` and `ca_certificate_file(..)` as the client:
+`OAuthConfig::new(client_id).base_url(url).ca_certificate_file("ca.pem")`.
 
 ## Quick start
 
@@ -90,6 +301,22 @@ input.quantity = Some("10.5".to_owned());
 let order = client.orders().create("account-id", input).send().await?;
 ```
 
+**Clearing a setting.** A nullable optional field of a request is an `Option<Option<T>>`: `None` leaves it out, `Some(None)` sends `null`, which clears it, and `Some(Some(value))` sets it.
+
+```rust
+use traderspost::models::{QuantityCalculationMethod, UpdateStrategyInput};
+
+let changes = UpdateStrategyInput {
+    quantity_calculation_method: Some(Some(QuantityCalculationMethod::AmountPerPosition)),
+    amount_per_position: Some(Some("1000".to_owned())),
+    quantity: Some(None), // "quantity": null
+    ..Default::default()
+};
+client.strategies().update("strategy-id").body(changes).send().await?;
+```
+
+The fields of an order (`CreateOrderInput`, `ModifyOrderInput`) stay a plain `Option`: an order has nothing to clear.
+
 ## Configuration
 
 `Client::builder()` sets a client up; `Client::new(token)` is `Client::builder().token(token).build()`. The quick start talks to production: only `base_url(..)` points a client at another server.
@@ -97,6 +324,7 @@ let order = client.orders().create("account-id", input).send().await?;
 | Builder method | Default | |
 |---|---|---|
 | `token(..)` | `TRADERSPOST_TOKEN` from the environment | The personal API token or OAuth access token. |
+| `token_provider(..)` | none | In place of `token(..)`, never with it: an async function that returns the access token to send now, asked before every request and every streaming session. |
 | `base_url(..)` | `https://api.traderspost.io` (never read from the environment: see [Another environment](#another-environment-development-and-testing)) | Another server: a local API, a proxy, a stub in a test. An invalid URL fails `build()` with `Error::Config`. |
 | `gateway_url(..)` | the address each streaming session gives (never read from the environment) | Moves the [streams](#streaming) to a relay, a proxy or a local gateway: `wss://relay.internal:8443`. The scheme, host and port of the session's address are replaced, and the path of the gateway is the prefix of the session's path, as the path of `base_url(..)` is for REST (`https://proxy.example/tp` reaches `wss://proxy.example/tp/stream/market`; a trailing slash makes no difference). An invalid value fails `build()` with `Error::Config`. |
 | `timeout(..)` | 30 seconds | How long one request may take, from sending to the whole answer (headers and body). A request that takes longer fails with a timeout error. |
@@ -160,7 +388,7 @@ async fn main() -> Result<(), traderspost::Error> {
 
 A dev stack behind its own CA needs that CA trusted by the REST client **and** by the socket of a stream. The supported ways:
 
-- **`ca_certificate_pem(pem)` or `ca_certificate_file(path)` on the builder** trusts the CA (as well as the system's) for the REST calls and for the sockets of the streams of that client, with no other code. It applies to the HTTP client the SDK builds: with your own `http_client(..)` add the certificate to that client instead (`build()` fails with `Error::Config` if both are set). For the streams it needs the default `native-tls` feature (with `rustls`, use the variables below or your own `Connector`).
+- **`ca_certificate_pem(pem)` or `ca_certificate_file(path)` on the builder** (and on `OAuthConfig`, for the [OAuth helpers](#sign-in-with-oauth)) trusts the CA (as well as the system's) for the REST calls and for the sockets of the streams of that client, with no other code. It applies to the HTTP client the SDK builds: with your own `http_client(..)` add the certificate to that client instead (`build()` fails with `Error::Config` if both are set). For the streams it needs the default `native-tls` feature (with `rustls`, use the variables below or your own `Connector`).
 - **`SSL_CERT_FILE` and `SSL_CERT_DIR`**: with the default `native-tls` the system's store (OpenSSL on Linux) reads them for the REST calls and the streams alike; with `rustls` the platform's native roots do on Linux.
 - **Your own HTTP client** (`traderspost::reqwest::Client::builder().add_root_certificate(..)`) for the REST calls, and your own `Connector` for the sockets.
 
@@ -337,9 +565,9 @@ What an error holds (the status, the headers, the body and the problem only when
 
 `Error::Api(Box<ApiError>)` carries `status`, `code`, `message` (the problem's `detail`), `problem` (with `errors` for a 422), `body` (the answer as text), `request_id`, `retry_after`, `idempotency_key`, `outcome_unknown`, `retryable` and all the `headers` as fields, and `idempotency_key_kept` (the answer says `Idempotency-Key-Kept: true`: the key is still reserved). The `Display` of a 422 names the fields (`422 validation_failed: ... (quantity: Must be positive.)`). `error.api()` is the `ApiError`, and `None` for any error that is not an answer.
 
-`Error::Transport { timeout, retryable, outcome_unknown, idempotency_key, .. }` is no answer: the connection failed (`ErrorKind::Connection`) or the deadline passed (`ErrorKind::Timeout`). Its message has the causes (`error sending request: ... Connection refused`) and `source()` is the cause. `Error::Decode { .. }` is an answer that could not be read. `Error::Config(..)` is a client that is not set up right (no token, a bad option) and `Error::InvalidArgument(..)` an argument of the call that is not usable (nothing was sent); both are outside the API branch.
+`Error::Transport { timeout, retryable, outcome_unknown, idempotency_key, .. }` is no answer: the connection failed (`ErrorKind::Connection`) or the deadline passed (`ErrorKind::Timeout`). Its message has the causes (`error sending request: ... Connection refused`) and `source()` is the cause. `Error::Decode { outcome_unknown, idempotency_key, .. }` is an answer that could not be read; for a write `outcome_unknown` is true and `idempotency_key` is the key it was sent with. `Error::Config(..)` is a client that is not set up right (no token, a bad option) and `Error::InvalidArgument(..)` an argument of the call that is not usable (nothing was sent); both are outside the API branch.
 
-`retryable` is advice only: the SDK never retries a call, you decide. **`outcome_unknown`** is true only for a write that may have been applied and for which there is no definitive answer; [Retries and idempotency](#retries-and-idempotency) says when, and what to do then.
+`retryable` is advice only: the SDK never retries a call, you decide. **`outcome_unknown`** is true only for a write that may have been applied and for which there is no definitive answer: a problem body that says `outcome_unknown: true` marks a write so on any status, a `4xx` included, as is a write answered `409` `idempotency_in_progress`, and a read and a preview never are; [Retries and idempotency](#retries-and-idempotency) says when, and what to do then.
 
 ## Retries and idempotency
 
@@ -384,13 +612,21 @@ is safe:
 - It is false for a write after a bare `502`, `503` or `504`, a timeout, a lost connection or a body that stalled (it may have been applied: read the
   state, then decide), and for every other `4xx`.
 
-`error.outcome_unknown()` is true only for a **write** that may have been applied, with no definitive answer: a timeout, a lost connection or a stalled body
-after the request was sent, a `408`, a bare `502`, `503` or `504` (a `503` without `Retry-After`, or one that says `outcome_unknown` or
-`Idempotency-Key-Kept: true`); a `500` or any other `5xx` never counts on its own for a write that does not reach a broker. For a write that reaches a broker (the list above) any `5xx` (`500`, `502`, `503` with or without `Retry-After`, `504`)
-and a `408` leave the outcome unknown, whatever `Retry-After` or the body say: the API cannot tell whether the order reached the broker. It is never true for
-a read, for a `429`, for a `4xx` other than `408`, or for a failure before the request was sent, and never together with the advice to retry. **When the
+`error.outcome_unknown()` is true only for a **write** that may have been applied, with no definitive answer. A problem body that says
+`outcome_unknown: true` marks a write unknown on **any** status, a `422` included. It is also true for a write after a timeout, a lost connection or a
+stalled body once the request was sent, a success answer that cannot be read, a `408`, or a bare `502`, `503` or `504` (a `503` without `Retry-After`,
+or one that says `Idempotency-Key-Kept: true`); a `500` or any other `5xx` never counts on its own for a write that does not reach a broker. For a write
+that reaches a broker (the list above) any `5xx` (`500`, `502`, `503` with or without `Retry-After`, `504`) and a `408` leave the outcome unknown,
+whatever `Retry-After` or the body say: the API cannot tell whether the order reached the broker. It is never true for a read or a preview (a dry run
+changes nothing), whatever the answer says, nor for a failure before the request was sent, nor for a `429` or another `4xx` whose body does not say it
+(one exception, below), and never together with the advice to retry. **When the
 outcome is unknown the call may have been applied: read the state, or repeat it with the same idempotency key; never repeat it with a new key.**
-A `409` `idempotency_in_progress` on that repeat means the first call is not settled yet: read the state, or ask again later with the same key.
+
+The exception is a write answered `409` `idempotency_in_progress`: its outcome is unknown too, because the answer does not say whether the first
+call was applied. It comes when a key is used again while the first call is still running (also when the HTTP library underneath sent the same request
+a second time over a connection that had died), or when the key was kept by a call that may have been applied. With `Retry-After` the first call is
+still running: wait that long and send the same request with the same key. Without `Retry-After` the same key is not run again: read the state, and
+only if the change did not happen send it with a new key.
 
 `error.is_idempotency_in_progress()` is true for the `409` `idempotency_in_progress`.
 
@@ -444,7 +680,7 @@ Real-time streams need the `streaming` cargo feature, which adds the WebSocket l
 
 ```toml
 [dependencies]
-traderspost = { git = "https://github.com/TradersPost/traderspost-rust-sdk", features = ["streaming"] }
+traderspost = { version = "0.4.0", features = ["streaming"] }
 ```
 
 `client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions. Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`).
@@ -520,7 +756,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 To read both in one task, `select!` over the two streams (`tokio::select! { Some(event) = quotes.next() => .., Some(event) = trading.next() => .. }`).
 
-An `Event` is a `Message` of the server (`Quote`, `Order`, `Position`, `Snapshot`, `AccountStatus`, `Hello`, `Goodbye`, ...) or a note that the client is reconnecting (`Event::Reconnecting { attempt, delay, reason }`). `Message` and every enum in it are `#[non_exhaustive]`: keep a `_` arm. A message type this version does not know, or cannot read, is `Message::Unrecognized(json)` with the JSON as it came, so a new server message never stops a stream, and an unknown enum value is `Unrecognized(raw)`. A frame that repeats a JSON key of a type it reads (two `symbol` in one quote) is unreadable too, because which value is meant is not for the SDK to guess: it is `Unrecognized`, with the last value of the repeated key. The ticket goes in the `Authorization` header with the subprotocol `traderspost.v1`.
+An `Event` is a `Message` of the server (`Quote`, `Order`, `Position`, `Snapshot`, `AccountStatus`, `Hello`, `Goodbye`, ...) or a note that the client is reconnecting (`Event::Reconnecting { attempt, delay, reason, error }`). `Message` and every enum in it are `#[non_exhaustive]`: keep a `_` arm. A message type this version does not know, or cannot read, is `Message::Unrecognized(json)` with the JSON as it came, so a new server message never stops a stream, and an unknown enum value is `Unrecognized(raw)`. A frame that repeats a JSON key of a type it reads (two `symbol` in one quote) is unreadable too, because which value is meant is not for the SDK to guess: it is `Unrecognized`, with the last value of the repeated key. The ticket goes in the `Authorization` header with the subprotocol `traderspost.v1`.
 
 ### Subscriptions
 
@@ -582,7 +818,7 @@ positions: replace what you hold with a snapshot, do not merge it (a large state
 snapshots: the next quote replaces the last. Each order and position event carries a `seq` that rises by one for each account and stream,
 so a `seq` that skips means you missed something: ask for new snapshots.
 
-`Event::Reconnecting { attempt, delay, reason }`: `attempt` counts from 1 since the last connection that stayed up, so attempt 1 is the first reconnect. Add `stream.control().resync(..)` to ask for new snapshots after a gap in `seq`. A reconnect is one session request (a 429 or 503 waits its `Retry-After` first). A session renewal that fails is reported as `Event::RenewalFailed { reason }` and not asked again: the socket ends with its session and the reconnect opens the next.
+`Event::Reconnecting { attempt, delay, reason, error }`: `error` is why the session could not be opened, when that is what failed (a failing token provider's own error is its `source`), and `attempt` counts from 1 since the last connection that stayed up, so attempt 1 is the first reconnect. Add `stream.control().resync(..)` to ask for new snapshots after a gap in `seq`. A reconnect is one session request (a 429 or 503 waits its `Retry-After` first). A session renewal that fails is reported as `Event::RenewalFailed { reason }` and not asked again: the socket ends with its session and the reconnect opens the next.
 
 ### Close codes and refusals
 
@@ -591,7 +827,7 @@ so a `seq` that skips means you missed something: ask for new snapshots.
 | `4403` | access removed (a revoked token, a lost scope) | stops with an error, no retry |
 | `4400` | protocol error | stops with an error, no retry |
 | `4410` | idle: nothing subscribed, or no ping answered | ends that endpoint for good |
-| `4409` | a newer connection of yours replaced this one | ends that endpoint, unless you ask to reconnect: two programs that share a token would otherwise replace each other for ever |
+| `4409` | a newer connection of yours replaced this one | stops with an error (both endpoints, when one stream carries both), unless you ask to reconnect: two programs that share a token would otherwise replace each other for ever |
 | any other (`1006`, `4401`, `4408`, `4429`, `4500`, `4503`, `4509`...) | the connection ended | reconnects with the back-off, new session |
 
 A session the API refuses with any 4xx but 408 and 429 (a revoked token, a missing scope, streaming not enabled, no streamable account),
@@ -600,7 +836,11 @@ refused connection and a lost one are waited out and tried again. The one except
 ticket): it gets one more try with a fresh session, a second `401` in a row ends the stream, and a connection that reached `hello` gives the
 retry back.
 
-The stream ends with the reason as its last item: `StreamError::AccessRemoved` (`4403`), `Protocol` (`4400`), `Idle` (`4410`), and `Session` or `Handshake` for a refusal asking again cannot fix (a client error other than 408 and 429, 425 too for a session: a revoked token, a missing scope, no streamable account). `StreamError::Replaced` (`4409`) is not reconnected unless you set `reconnect_on_replaced(true)`.
+A subscription the server refuses (an `error` in answer to a subscribe) ends the stream with that error when it leaves nothing to watch: no
+accepted and no pending subscription. While another subscription is live, the refusal arrives as a message and the stream goes on. Either way the
+error says which subscription was refused.
+
+The stream ends with the reason as its last item: `StreamError::AccessRemoved` (`4403`), `Protocol` (`4400`), `Idle` (`4410`), and `Session` or `Handshake` for a refusal asking again cannot fix (a client error other than 408 and 429, 425 too for a session: a revoked token, a missing scope, no streamable account). `StreamError::Replaced` (`4409`) is not reconnected unless you set `reconnect_on_replaced(true)`. `StreamError::SubscriptionRefused { id, code, message }` ends it when the gateway refuses a subscribe and no other subscription is accepted or waiting; while another one is, the refusal is only a `Message::Error`.
 
 ### Slow readers
 

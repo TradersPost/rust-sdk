@@ -38,7 +38,7 @@ impl LiveReadinessBlockerCode {
 
 impl std::fmt::Display for LiveReadinessBlockerCode {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(self.as_str())
+        f.pad(self.as_str())
     }
 }
 

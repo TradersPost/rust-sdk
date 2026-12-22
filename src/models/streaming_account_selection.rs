@@ -19,8 +19,8 @@ pub struct StreamingAccountSelection {
     #[serde(rename = "connection_account_id")]
     pub connection_account_id: uuid::Uuid,
     /// Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
-    #[serde(rename = "mode", default, skip_serializing_if = "Option::is_none")]
-    pub mode: Option<models::TradingMode>,
+    #[serde(rename = "mode", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub mode: Option<Option<models::TradingMode>>,
 }
 
 impl StreamingAccountSelection {

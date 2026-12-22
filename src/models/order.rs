@@ -78,6 +78,12 @@ pub struct Order {
     /// simple (one order), bracket (the entry with a take profit and a stop loss), oto (the entry with one exit) or oco.
     #[serde(rename = "order_class")]
     pub order_class: models::OrderClass,
+    /// The symbol of the instrument an option is on. Null for any other order.
+    #[serde(rename = "underlying_symbol", deserialize_with = "Option::deserialize")]
+    pub underlying_symbol: Option<String>,
+    /// The strike price of an option. A decimal string. Null for any other order.
+    #[serde(rename = "strike_price", deserialize_with = "Option::deserialize")]
+    pub strike_price: Option<String>,
     /// call or put, for an option. Null otherwise.
     #[serde(rename = "option_type", deserialize_with = "Option::deserialize")]
     pub option_type: Option<models::OptionType>,
@@ -133,7 +139,7 @@ pub struct Order {
 
 impl Order {
     /// An order, in the one shape every answer that shows an order uses: an order at the broker (listed, read, canceled, sent, the order of a closed position), a draft a preview planned (status `draft`, no `id`) and the legs of a bracket or multi-leg order, which have this same shape with `legs` empty. Quantities and prices are canonical decimal strings, times are UTC, and what a broker does not report is null.
-    pub fn new(id: Option<String>, symbol: String, asset_class: models::AssetClass, side: models::OrderSide, instruction: models::OrderInstruction, r#type: models::OrderType, status: models::OrderStatus, quantity: String, filled_quantity: String, notional: Option<String>, estimated_quantity: Option<String>, limit_price: Option<String>, stop_price: Option<String>, trail_type: Option<models::AmountOrPercent>, trail_price: Option<String>, trail_percent: Option<String>, time_in_force: models::TimeInForce, good_until_date: Option<chrono::DateTime<chrono::FixedOffset>>, extended_hours: bool, client_order_id: Option<String>, order_class: models::OrderClass, option_type: Option<models::OptionType>, expiration_date: Option<String>, average_fill_price: Option<String>, fees: Option<String>, fee_currency: Option<String>, reject_reason: Option<String>, parent_order_id: Option<String>, replaces: Option<String>, replaced_by: Option<String>, created_at: Option<chrono::DateTime<chrono::FixedOffset>>, submitted_at: Option<chrono::DateTime<chrono::FixedOffset>>, filled_at: Option<chrono::DateTime<chrono::FixedOffset>>, expired_at: Option<chrono::DateTime<chrono::FixedOffset>>, canceled_at: Option<chrono::DateTime<chrono::FixedOffset>>, failed_at: Option<chrono::DateTime<chrono::FixedOffset>>, replaced_at: Option<chrono::DateTime<chrono::FixedOffset>>, legs: Vec<models::Order>) -> Order {
+    pub fn new(id: Option<String>, symbol: String, asset_class: models::AssetClass, side: models::OrderSide, instruction: models::OrderInstruction, r#type: models::OrderType, status: models::OrderStatus, quantity: String, filled_quantity: String, notional: Option<String>, estimated_quantity: Option<String>, limit_price: Option<String>, stop_price: Option<String>, trail_type: Option<models::AmountOrPercent>, trail_price: Option<String>, trail_percent: Option<String>, time_in_force: models::TimeInForce, good_until_date: Option<chrono::DateTime<chrono::FixedOffset>>, extended_hours: bool, client_order_id: Option<String>, order_class: models::OrderClass, underlying_symbol: Option<String>, strike_price: Option<String>, option_type: Option<models::OptionType>, expiration_date: Option<String>, average_fill_price: Option<String>, fees: Option<String>, fee_currency: Option<String>, reject_reason: Option<String>, parent_order_id: Option<String>, replaces: Option<String>, replaced_by: Option<String>, created_at: Option<chrono::DateTime<chrono::FixedOffset>>, submitted_at: Option<chrono::DateTime<chrono::FixedOffset>>, filled_at: Option<chrono::DateTime<chrono::FixedOffset>>, expired_at: Option<chrono::DateTime<chrono::FixedOffset>>, canceled_at: Option<chrono::DateTime<chrono::FixedOffset>>, failed_at: Option<chrono::DateTime<chrono::FixedOffset>>, replaced_at: Option<chrono::DateTime<chrono::FixedOffset>>, legs: Vec<models::Order>) -> Order {
         Order {
             id,
             symbol,
@@ -156,6 +162,8 @@ impl Order {
             extended_hours,
             client_order_id,
             order_class,
+            underlying_symbol,
+            strike_price,
             option_type,
             expiration_date,
             average_fill_price,

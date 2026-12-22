@@ -134,6 +134,10 @@ impl Subscription {
         }
     }
 
+    pub(crate) fn symbols(&self) -> &[String] {
+        &self.symbols
+    }
+
     pub(crate) fn add_symbols(&mut self, add: &[String], remove: &[String]) {
         self.symbols.retain(|symbol| !remove.contains(symbol));
 

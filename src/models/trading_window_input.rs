@@ -15,14 +15,14 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TradingWindowInput {
     /// The days of the week the window applies to, 1 (Monday) to 7 (Sunday).
-    #[serde(rename = "days", default, skip_serializing_if = "Option::is_none")]
-    pub days: Option<Vec<i32>>,
+    #[serde(rename = "days", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub days: Option<Option<Vec<i32>>>,
     /// When the window opens, as `HH:MM:SS` in `timezone`.
-    #[serde(rename = "from", default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
+    #[serde(rename = "from", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub from: Option<Option<String>>,
     /// When the window closes, as `HH:MM:SS` in `timezone`, after `from`.
-    #[serde(rename = "to", default, skip_serializing_if = "Option::is_none")]
-    pub to: Option<String>,
+    #[serde(rename = "to", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub to: Option<Option<String>>,
 }
 
 impl TradingWindowInput {

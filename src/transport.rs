@@ -28,6 +28,8 @@ tokio::task_local! {
 struct Captured {
     status: u16,
     headers: HeaderMap,
+    /// The `Idempotency-Key` of a write that changes something.
+    key: Option<String>,
 }
 
 /// Runs a generated function and answers its result, with the answer it got.
@@ -57,15 +59,29 @@ pub(crate) async fn call<T, E>(generated: impl Future<Output = Result<T, apis::E
 pub(crate) async fn call_with<T, E>(generated: impl Future<Output = Result<T, apis::Error<E>>>, options: &CallOptions) -> Result<Response<T>, Error> {
     let prepared = options.prepare()?.map(Arc::new);
     let (outcome, captured) = OPTIONS.scope(prepared, capture(generated)).await;
-    let data = outcome.map_err(Error::from)?;
-    let (status, headers) = captured.map_or((200, HeaderMap::new()), |captured| (captured.status, captured.headers));
+    let data = match outcome {
+        Ok(data) => data,
+        Err(error) => {
+            let error = Error::from(error);
 
-    Ok(Response::new(data, status, headers))
+            return Err(match captured.and_then(|captured| captured.key) {
+                Some(key) => error.of_write(key),
+                None => error,
+            });
+        }
+    };
+    let (status, headers, key) = captured.map_or((200, HeaderMap::new(), None), |captured| (captured.status, captured.headers, captured.key));
+    let mut response = Response::new(data, status, headers);
+    response.key = key;
+
+    Ok(response)
 }
 
 #[derive(Debug)]
 pub(crate) struct Transport {
     pub(crate) timeout: Option<std::time::Duration>,
+    /// What gives the token of each request, in place of a fixed one.
+    pub(crate) token_provider: Option<crate::builder::TokenProvider>,
 }
 
 /// What a call does, which decides what is safe to repeat.
@@ -118,7 +134,9 @@ pub(crate) struct Advice {
 ///
 /// `outcome_unknown`, a write only (for an order or position write, any 5xx and a 408 always): a timeout, a reset or a stalled body after the request was sent, a 408, a bare 502, 503 or 504
 /// (a 503 without `Retry-After`, or one the API says `outcome_unknown` or `Idempotency-Key-Kept: true`). A plain 500, or any other 5xx, of a write that is not an order
-/// or a position write is not: nothing says it may have been applied. Never for a read, never for a 4xx but 408, never for a failure before the request was sent.
+/// or a position write is not: nothing says it may have been applied. A write whose answer says `outcome_unknown: true` is unknown on any status.
+/// So is a write answered 409 `idempotency_in_progress`: it does not say whether the first call was applied.
+/// Never for a read, never for another 4xx, never for a failure before the request was sent.
 pub(crate) fn advise(kind: CallKind, failure: Failure<'_>) -> Advice {
     let write = kind != CallKind::Read;
 
@@ -143,10 +161,13 @@ pub(crate) fn advise(kind: CallKind, failure: Failure<'_>) -> Advice {
                     500..=599 if kind == CallKind::Order => true,
                     502 | 504 => true,
                     503 => error.retry_after.is_none() || declared || error.idempotency_key_kept,
-                    // Any other status (a plain 500, or a 5xx that says so) of a write that is not at a broker: the API answered, and the
-                    // answer is not one of the "it may have been applied" ones.
+                    // Any other status of a write that is not at a broker: the API answered, and the status alone does not say that it
+                    // may have been applied.
                     _ => false,
                 };
+            // What the body says is unknown is unknown, on any status. A key in progress or kept (409) does not say whether the first call was applied.
+            let in_progress = error.status == 409 && error.code == "idempotency_in_progress";
+            let unknown = unknown || (write && (error.says_outcome_unknown || in_progress));
 
             Advice { retryable, outcome_unknown: unknown && !retryable }
         }
@@ -157,7 +178,9 @@ impl Transport {
     /// A request that got no answer, as the one error.
     fn failed(kind: CallKind, key: Option<&str>, error: reqwest::Error) -> reqwest_middleware::Error {
         let network = !(error.is_builder() || error.is_redirect());
-        let advice = advise(kind, Failure::NoAnswer { before_sending: error.is_connect(), network });
+        let mut advice = advise(kind, Failure::NoAnswer { before_sending: error.is_connect(), network });
+        // Only a write that changes something has a key: a preview (a dry run) is never of unknown outcome.
+        advice.outcome_unknown &= key.is_some();
 
         reqwest_middleware::Error::middleware(Error::from_transport(error, advice, key.map(str::to_owned)))
     }
@@ -184,7 +207,7 @@ impl Transport {
         let mut rebuilt = http::Response::new(body);
         *rebuilt.status_mut() = status;
         *rebuilt.version_mut() = version;
-        let _ = CAPTURE.try_with(|slot| *slot.borrow_mut() = Some(Captured { status: status.as_u16(), headers: headers.clone() }));
+        let _ = CAPTURE.try_with(|slot| *slot.borrow_mut() = Some(Captured { status: status.as_u16(), headers: headers.clone(), key: key.map(str::to_owned) }));
         *rebuilt.headers_mut() = headers;
 
         Ok(HttpResponse::from(rebuilt))
@@ -258,6 +281,12 @@ impl Middleware for Transport {
         let kind = CallKind::of(request.method(), request.url().path());
         let key = key.as_deref();
 
+        // Asked last, so that a call the client refuses asks for no token. A provider that fails sends nothing.
+        if let Some(provider) = &self.token_provider {
+            let authorization = provider.authorization().await.map_err(reqwest_middleware::Error::middleware)?;
+            request.headers_mut().insert(reqwest::header::AUTHORIZATION, authorization);
+        }
+
         // One attempt, whatever the outcome: this layer never sends a request again.
         match next.run(request, extensions).await {
             Ok(response) if response.status().is_success() => {
@@ -275,7 +304,7 @@ impl Middleware for Transport {
                 error.idempotency_key = key.map(str::to_owned);
                 let advice = advise(kind, Failure::Answer(&error));
                 error.retryable = advice.retryable;
-                error.outcome_unknown = advice.outcome_unknown;
+                error.outcome_unknown = advice.outcome_unknown && key.is_some();
 
                 Err(reqwest_middleware::Error::middleware(Error::Api(Box::new(error))))
             }
@@ -296,6 +325,47 @@ mod tests {
         }
 
         ApiError::from_parts(status, map, body.as_bytes())
+    }
+
+    /// A server that answers one request with a 200 whose body is `body`.
+    fn serves(body: &'static str) -> String {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut connection, _) = listener.accept().unwrap();
+            let _ = connection.read(&mut [0; 8192]).unwrap();
+            write!(connection, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        });
+
+        url
+    }
+
+    #[tokio::test]
+    async fn a_success_of_a_write_that_cannot_be_read_is_an_unknown_outcome_with_its_key() {
+        for body in ["<html>Sign in</html>", r#"{"dry_run":"#] {
+            let client = crate::Client::builder().token("t").base_url(serves(body)).build().unwrap();
+            let error = client.strategies().enable("strat-1").idempotency_key("k-1").send().await.unwrap_err();
+
+            assert!(matches!(error, Error::Decode { .. }), "{error:?}");
+            assert!(error.outcome_unknown() && !error.retryable(), "{body}: {error:?}");
+            assert_eq!(error.idempotency_key(), Some("k-1"), "{body}");
+
+            let client = crate::Client::builder().token("t").base_url(serves(body)).build().unwrap();
+            let read = client.account().get().await.unwrap_err();
+            assert!(!read.outcome_unknown() && read.idempotency_key().is_none(), "{body}: {read:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_write_answered_as_a_dry_run_is_an_unknown_outcome_with_its_key() {
+        let client = crate::Client::builder().token("t").base_url(serves(r#"{"dry_run":true,"result":null,"preview":{"would_change":[],"unchanged":[],"not_found":[]}}"#)).build().unwrap();
+        let error = client.strategies().enable("strat-1").idempotency_key("k-1").send().await.unwrap_err();
+
+        assert!(matches!(error, Error::Decode { .. }), "{error:?}");
+        assert!(error.outcome_unknown() && !error.retryable(), "{error:?}");
+        assert_eq!(error.idempotency_key(), Some("k-1"));
     }
 
     #[test]
@@ -368,13 +438,15 @@ mod tests {
             assert!(advice(kind, 503, &retry_after, r#"{"outcome_unknown":true}"#).outcome_unknown, "a declared one");
             for headers in [&[][..], &kept[..]] {
                 for body in ["{}", r#"{"outcome_unknown":true}"#] {
-                    assert_eq!(advice(kind, 500, headers, body).outcome_unknown, kind == CallKind::Order, "a 500 of another write is not unknown, an order's always is: {headers:?} {body}");
-                    assert_eq!(advice(kind, 501, headers, body).outcome_unknown, kind == CallKind::Order, "a 501: {headers:?} {body}");
+                    let unknown = kind == CallKind::Order || body != "{}";
+                    assert_eq!(advice(kind, 500, headers, body).outcome_unknown, unknown, "a 500 is unknown for an order, or when it says so: {headers:?} {body}");
+                    assert_eq!(advice(kind, 501, headers, body).outcome_unknown, unknown, "a 501: {headers:?} {body}");
                 }
             }
 
             for status in [400, 401, 402, 403, 404, 409, 422, 429] {
-                assert!(!advice(kind, status, &[], r#"{"outcome_unknown":true}"#).outcome_unknown, "{kind:?} {status}: no 4xx but 408");
+                assert!(!advice(kind, status, &[], "{}").outcome_unknown, "{kind:?} {status}: no 4xx but 408 by itself");
+                assert!(advice(kind, status, &[], r#"{"outcome_unknown":true}"#).outcome_unknown, "{kind:?} {status}: the server says so");
             }
         }
 

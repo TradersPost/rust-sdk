@@ -65,12 +65,15 @@ pub struct ApiError {
     pub idempotency_key_kept: bool,
     #[doc(hidden)]
     pub(crate) declared_outcome_unknown: bool,
+    /// The body itself says `outcome_unknown: true`.
+    pub(crate) says_outcome_unknown: bool,
     /// An advisory hint, never an instruction: true only where repeating the same call (with the same idempotency key for a write)
     /// is safe. The SDK itself never retries; see [`Error::retryable`].
     pub retryable: bool,
     /// True for a write that may have been applied, with no definitive answer (a 408, a bare 502, 503 or 504, a 5xx the API says is
-    /// unknown). Read the state, or repeat the call with the same idempotency key; never with a new one. Never true together with
-    /// `retryable`, never for a read, never for a 4xx but 408.
+    /// unknown, and any answer whose body says `outcome_unknown: true`). Read the state, or repeat the call with the same
+    /// idempotency key; never with a new one. Never true together with `retryable`, never for a read or a preview. A write
+    /// answered 409 `idempotency_in_progress` (its key is in progress or kept) is unknown too.
     pub outcome_unknown: bool,
     /// All the headers of the answer.
     pub headers: HeaderMap,
@@ -123,7 +126,8 @@ impl ApiError {
 
         let kept = headers.get("idempotency-key-kept").and_then(|value| value.to_str().ok()).is_some_and(|value| value.eq_ignore_ascii_case("true"));
         // What the API itself says about a failed call; the SDK's `outcome_unknown` is computed from it (see `transport::advise`).
-        let declared_outcome_unknown = value.get("outcome_unknown").and_then(serde_json::Value::as_bool).unwrap_or(false) || code == "outcome_unknown" || (kept && status >= 500);
+        let says_outcome_unknown = value.get("outcome_unknown").and_then(serde_json::Value::as_bool).unwrap_or(false);
+        let declared_outcome_unknown = says_outcome_unknown || code == "outcome_unknown" || (kept && status >= 500);
 
         ApiError {
             status,
@@ -133,6 +137,7 @@ impl ApiError {
             retry_after,
             outcome_unknown: false,
             declared_outcome_unknown,
+            says_outcome_unknown,
             idempotency_key_kept: kept,
             retryable: false,
             problem: problem.map(Box::new),
@@ -183,15 +188,19 @@ impl fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
-/// `Retry-After`: delta-seconds, or an HTTP date (how long from now; zero when it is past).
-fn parse_retry_after(value: &str) -> Option<Duration> {
+/// The longest wait a server can ask for (ten years): a larger or hostile `Retry-After` is cut to it, never an overflow.
+pub(crate) const MAX_WAIT_SECONDS: f64 = 315_360_000.0;
+
+/// `Retry-After`: delta-seconds, or an HTTP date (how long from now; zero when it is past). A negative or not-a-number value is none,
+/// and a huge one is cut to [`MAX_WAIT_SECONDS`].
+pub(crate) fn parse_retry_after(value: &str) -> Option<Duration> {
     if let Ok(seconds) = value.trim().parse::<f64>() {
-        return (seconds.is_finite() && seconds >= 0.0).then(|| Duration::from_secs_f64(seconds));
+        return (seconds >= 0.0).then(|| Duration::from_secs_f64(seconds.min(MAX_WAIT_SECONDS)));
     }
 
     let moment = httpdate::parse_http_date(value.trim()).ok()?;
 
-    Some(moment.duration_since(std::time::SystemTime::now()).unwrap_or(Duration::ZERO))
+    Some(moment.duration_since(std::time::SystemTime::now()).unwrap_or(Duration::ZERO).min(Duration::from_secs_f64(MAX_WAIT_SECONDS)))
 }
 
 /// What can go wrong with a call. Match on it, or use the helpers ([`Error::kind`], [`Error::status`], [`Error::code`],
@@ -220,6 +229,10 @@ pub enum Error {
     Decode {
         /// What could not be read.
         message: String,
+        /// True for a write whose success answer could not be read: it may have been applied; see [`Error::outcome_unknown`].
+        outcome_unknown: bool,
+        /// The `Idempotency-Key` the call was sent with, for a write: repeat the call with it. `None` for a read.
+        idempotency_key: Option<String>,
         /// The cause.
         source: Option<Box<dyn std::error::Error + Send + Sync>>,
     },
@@ -228,6 +241,14 @@ pub enum Error {
     /// An argument of the call is not usable: a header name or value that is not valid, or one the SDK owns (`Authorization`,
     /// `Content-Type`, `Accept`, `Idempotency-Key`). Nothing was sent.
     InvalidArgument(String),
+    /// [`ClientBuilder::token_provider`](crate::ClientBuilder::token_provider) failed, or answered no usable token. Nothing was
+    /// sent. Its kind is [`ErrorKind::Config`].
+    TokenProvider {
+        /// What went wrong, with no token in it.
+        message: String,
+        /// The provider's own error.
+        source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    },
 }
 
 impl Error {
@@ -238,7 +259,7 @@ impl Error {
             Error::Transport { timeout: true, .. } => ErrorKind::Timeout,
             Error::Transport { .. } => ErrorKind::Connection,
             Error::Decode { .. } => ErrorKind::Decode,
-            Error::Config(_) => ErrorKind::Config,
+            Error::Config(_) | Error::TokenProvider { .. } => ErrorKind::Config,
             Error::InvalidArgument(_) => ErrorKind::InvalidArgument,
         }
     }
@@ -299,7 +320,7 @@ impl Error {
     pub fn idempotency_key(&self) -> Option<&str> {
         match self {
             Error::Api(error) => error.idempotency_key.as_deref(),
-            Error::Transport { idempotency_key, .. } => idempotency_key.as_deref(),
+            Error::Transport { idempotency_key, .. } | Error::Decode { idempotency_key, .. } => idempotency_key.as_deref(),
             _ => None,
         }
     }
@@ -320,17 +341,20 @@ impl Error {
     }
 
     /// True only for a **write** that may have been applied, with no definitive answer: a timeout, a lost connection or a stalled
-    /// body after the request was sent, a 408, a bare 502, 503 or 504 (a 503 without `Retry-After`, or one the API says is unknown or
-    /// kept the key). A plain 500, or any other 5xx, of a write that is not an order or a position write is not: it is a refusal. Never for
-    /// a read, never for a 4xx but 408, never for a failure before the request was sent, and never together with [`Error::retryable`].
+    /// body after the request was sent, a success answer that cannot be read, a 408, a bare 502, 503 or 504 (a 503 without `Retry-After`, or one the API says is unknown or
+    /// kept the key). A plain 500, or any other 5xx, of a write that is not an order or a position write is not: it is a refusal. It is
+    /// true on any status when the answer says `outcome_unknown: true`. Otherwise never for a 4xx but 408; never for a read, a
+    /// preview (dry run) or a failure before the request was sent, and never together with [`Error::retryable`].
     /// For an order write (place, modify, cancel) or a position close, any 5xx and a 408 always count.
+    /// A write answered 409 `idempotency_in_progress` (its key is in progress or kept) is unknown too: that answer does not say
+    /// whether the first call was applied.
     ///
     /// When `outcome_unknown` is true the call may have been applied: read the state, or repeat it with the same idempotency key
     /// ([`Error::idempotency_key`]); never repeat it with a new key.
     pub fn outcome_unknown(&self) -> bool {
         match self {
             Error::Api(error) => error.outcome_unknown,
-            Error::Transport { outcome_unknown, .. } => *outcome_unknown,
+            Error::Transport { outcome_unknown, .. } | Error::Decode { outcome_unknown, .. } => *outcome_unknown,
             _ => false,
         }
     }
@@ -417,7 +441,19 @@ impl Error {
         Error::Decode {
             message: format!("the API answered {what}, which this call does not expect"),
             source: None,
+            outcome_unknown: false,
+            idempotency_key: None,
         }
+    }
+
+    /// The same error for a write sent with `key`: a success answer that cannot be read says the API may have done it.
+    pub(crate) fn of_write(mut self, key: String) -> Error {
+        if let Error::Decode { outcome_unknown, idempotency_key, .. } = &mut self {
+            *outcome_unknown = true;
+            *idempotency_key = Some(key);
+        }
+
+        self
     }
 
     pub(crate) fn from_transport(error: reqwest::Error, advice: crate::transport::Advice, idempotency_key: Option<String>) -> Error {
@@ -465,6 +501,7 @@ impl fmt::Display for Error {
             Error::Decode { message, .. } => write!(f, "the answer could not be read: {message}"),
             Error::Config(message) => write!(f, "the client is not set up right: {message}"),
             Error::InvalidArgument(message) => write!(f, "invalid argument: {message}"),
+            Error::TokenProvider { message, .. } => f.write_str(message),
         }
     }
 }
@@ -472,7 +509,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::Transport { source: Some(source), .. } | Error::Decode { source: Some(source), .. } => Some(source.as_ref()),
+            Error::Transport { source: Some(source), .. } | Error::Decode { source: Some(source), .. } | Error::TokenProvider { source: Some(source), .. } => Some(source.as_ref()),
             _ => None,
         }
     }
@@ -501,6 +538,8 @@ impl<T> From<apis::Error<T>> for Error {
                 },
             },
             apis::Error::Serde(error) => Error::Decode {
+                outcome_unknown: false,
+                idempotency_key: None,
                 message: error.to_string(),
                 source: Some(Box::new(error)),
             },
@@ -513,6 +552,8 @@ impl<T> From<apis::Error<T>> for Error {
                 source: Some(Box::new(error)),
             },
             apis::Error::ResponseError(response) if response.status.is_success() => Error::Decode {
+                outcome_unknown: false,
+                idempotency_key: None,
                 message: format!("the answer ({}) could not be read as what the operation answers", response.status),
                 source: None,
             },
@@ -549,6 +590,44 @@ mod tests {
 
         assert!(wait > Duration::from_secs(110) && wait <= Duration::from_secs(120), "{wait:?}");
         assert_eq!(answer(429, &httpdate::fmt_http_date(std::time::SystemTime::now() - Duration::from_secs(60))).retry_after(), Some(Duration::ZERO));
+    }
+
+    #[test]
+    fn a_hostile_retry_after_is_cut_or_ignored_and_never_panics() {
+        let ten_years = Duration::from_secs(315_360_000);
+
+        for huge in ["1e30", "9223372036854775807", "99999999999999999999999999", "inf", "Fri, 31 Dec 9999 23:59:59 GMT"] {
+            assert_eq!(parse_retry_after(huge), Some(ten_years), "{huge}");
+        }
+
+        for none in ["NaN", "-1", "-1e30", "-inf", "soon", ""] {
+            assert_eq!(parse_retry_after(none), None, "{none}");
+        }
+
+        assert_eq!(parse_retry_after("0"), Some(Duration::ZERO));
+        assert_eq!(parse_retry_after("-0"), Some(Duration::ZERO));
+    }
+
+    #[test]
+    fn the_retry_after_table_of_the_oauth_vectors_is_read_the_same_way_by_the_client() {
+        let vectors: serde_json::Value = serde_json::from_str(include_str!("testdata/oauth_vectors.json")).unwrap();
+        let cap = Duration::from_secs(vectors["capSeconds"].as_u64().unwrap());
+        let table = vectors["retryAfter"]["cases"].as_array().unwrap();
+
+        assert!(!table.is_empty());
+
+        for case in table {
+            let (name, header) = (case["name"].as_str().unwrap(), case["header"].as_str().unwrap());
+            let want = match &case["expect"] {
+                serde_json::Value::Number(number) => Some(Duration::from_secs(number.as_u64().unwrap())),
+                serde_json::Value::String(kind) if kind == "none" => None,
+                serde_json::Value::String(kind) if kind == "capped" => Some(cap),
+                other => panic!("{name}: unknown expectation {other}"),
+            };
+
+            assert_eq!(parse_retry_after(header), want, "{name}");
+            assert_eq!(answer(429, header).retry_after(), want, "{name}");
+        }
     }
 
     #[test]

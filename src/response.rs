@@ -2,6 +2,8 @@
 
 use reqwest::header::HeaderMap;
 
+use crate::Error;
+
 /// What a call answered, and the metadata of the HTTP answer. `send()` gives the data only; `send_with_meta()` gives this.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -16,6 +18,8 @@ pub struct Response<T> {
     pub replayed: bool,
     /// The headers of the answer (`RateLimit-*`, ...).
     pub headers: HeaderMap,
+    /// The `Idempotency-Key` of a write that changes something: what an answer of the wrong shape is reported with.
+    pub(crate) key: Option<String>,
 }
 
 impl<T> Response<T> {
@@ -23,7 +27,7 @@ impl<T> Response<T> {
         let request_id = headers.get("x-request-id").and_then(|value| value.to_str().ok()).map(str::to_owned);
         let replayed = headers.get("idempotent-replayed").and_then(|value| value.to_str().ok()).is_some_and(|value| value.eq_ignore_ascii_case("true"));
 
-        Response { data, status, request_id, replayed, headers }
+        Response { data, status, request_id, replayed, headers, key: None }
     }
 
     /// The data.
@@ -39,16 +43,24 @@ impl<T> Response<T> {
             request_id: self.request_id,
             replayed: self.replayed,
             headers: self.headers,
+            key: self.key,
         }
     }
 
-    pub(crate) fn try_map<U, E>(self, change: impl FnOnce(T) -> Result<U, E>) -> Result<Response<U>, E> {
+    pub(crate) fn try_map<U>(self, change: impl FnOnce(T) -> Result<U, Error>) -> Result<Response<U>, Error> {
+        let data = match (change(self.data), &self.key) {
+            (Ok(data), _) => data,
+            (Err(error), Some(key)) => return Err(error.of_write(key.clone())),
+            (Err(error), None) => return Err(error),
+        };
+
         Ok(Response {
-            data: change(self.data)?,
+            data,
             status: self.status,
             request_id: self.request_id,
             replayed: self.replayed,
             headers: self.headers,
+            key: self.key,
         })
     }
 }
