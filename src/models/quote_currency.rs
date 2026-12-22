@@ -116,7 +116,7 @@ impl QuoteCurrency {
 
 impl std::fmt::Display for QuoteCurrency {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(self.as_str())
+        f.pad(self.as_str())
     }
 }
 

@@ -18,3 +18,8 @@ pub(crate) mod chrono {
         type Time = String;
     }
 }
+
+/// A member a request may clear: left out is `None`, a `null` that was read is `Some(None)`.
+pub(crate) fn present<'de, T: serde::Deserialize<'de>, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Option<T>>, D::Error> {
+    <Option<T> as serde::Deserialize>::deserialize(deserializer).map(Some)
+}

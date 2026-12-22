@@ -19,8 +19,8 @@ pub struct CreateConnectionInput {
     #[serde(rename = "broker_id")]
     pub broker_id: uuid::Uuid,
     /// Which side to connect when the broker has both. Left out, the person picks in the browser. The TradersPost paper broker is paper only.
-    #[serde(rename = "mode", default, skip_serializing_if = "Option::is_none")]
-    pub mode: Option<models::TradingMode>,
+    #[serde(rename = "mode", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub mode: Option<Option<models::TradingMode>>,
 }
 
 impl CreateConnectionInput {

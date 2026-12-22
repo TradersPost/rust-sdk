@@ -16,8 +16,9 @@
 //! - **Reconnects with a back-off** (1 s doubling to 30 s, plus up to a second of jitter, starting again after a connection that
 //!   stayed up 30 seconds), waiting what `goodbye.reconnect_after_ms` or `Retry-After` say, and never less than one second or the
 //!   back-off base, even after a clean close or a `0` from the server. The wait ends at once when the stream is closed. One reconnect
-//!   is one session request. A renewal that fails is not asked again: the socket ends with its session and the reconnect opens the next.
-//! - **Stops** when the session or the handshake is refused for a reason asking again cannot fix (a client error other than 408 and
+//!   is one session request. A renewal that fails is not asked again, unless it was the token provider that failed: the socket ends with its session and the
+//!   reconnect opens the next.
+//! - **Stops** when the only subscription is refused ([`StreamError::SubscriptionRefused`]), when the session or the handshake is refused for a reason asking again cannot fix (a client error other than 408 and
 //!   429: a revoked token, a missing scope, no streamable account; a handshake 401 gets one retry with a fresh session), and on the close codes that say so: `4403` ([`StreamError::AccessRemoved`]), `4400` ([`StreamError::Protocol`]) and `4410`
 //!   ([`StreamError::Idle`]). `4409` ([`StreamError::Replaced`]: a newer connection took over) is not reconnected unless you ask
 //!   for it with [`StreamBuilder::reconnect_on_replaced`].
@@ -46,7 +47,7 @@
 //! while let Some(event) = quotes.next().await {
 //!     match event? {
 //!         Event::Message(Message::Quote(quote)) => println!("{} {:?}", quote.data.symbol, quote.data.last),
-//!         Event::Reconnecting { attempt, delay, reason } => eprintln!("reconnecting (attempt {attempt}, in {delay:?}): {reason}"),
+//!         Event::Reconnecting { attempt, delay, reason, .. } => eprintln!("reconnecting (attempt {attempt}, in {delay:?}): {reason}"),
 //!         _ => {}
 //!     }
 //! }

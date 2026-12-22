@@ -24,6 +24,9 @@ use crate::{models, Client, Error};
 /// is not a request to reconnect in a tight loop).
 const MINIMUM_WAIT: Duration = Duration::from_secs(1);
 
+/// The longest the stream waits because the server asked (`Retry-After`, one hour): a hostile one of ten years must not stall it.
+const LONGEST_RETRY_AFTER: Duration = Duration::from_secs(3600);
+
 /// A session's answer for one endpoint: where to connect and the single-use ticket to connect with.
 #[derive(Clone)]
 pub struct Ticket {
@@ -48,6 +51,9 @@ pub trait SessionSource: Send + Sync + 'static {
     /// Opens a new session and answers the ticket of `endpoint`.
     async fn open(&self, endpoint: Endpoint) -> Result<Ticket, Error>;
 }
+
+/// The shortest wait before a session is renewed.
+const MIN_RENEW_WAIT: Duration = Duration::from_secs(10);
 
 pub(crate) struct ApiSessions(pub(crate) Client);
 
@@ -106,6 +112,10 @@ struct Entry {
     id: String,
     subscription: Subscription,
     server_id: Option<String>,
+    /// The symbols the `subscribe` of this connection was sent with.
+    sent_symbols: Vec<String>,
+    /// The gateway refused it on this connection.
+    refused: bool,
 }
 
 enum Wait {
@@ -120,7 +130,7 @@ enum Wait {
 enum Outcome {
     Cancelled,
     Fatal(StreamError),
-    Retry { reason: String, wait: Wait },
+    Retry { reason: String, wait: Wait, error: Option<Arc<Error>> },
 }
 
 type Renewal = Pin<Box<dyn Future<Output = Result<Ticket, Error>> + Send>>;
@@ -173,11 +183,12 @@ impl Supervisor {
             connector,
             events,
             commands,
-            subscriptions: subscriptions.into_iter().map(|(id, subscription)| Entry { id, subscription, server_id: None }).collect(),
+            subscriptions: subscriptions.into_iter().map(|(id, subscription)| Entry { id, subscription, server_id: None, sent_symbols: Vec::new(), refused: false }).collect(),
             dropped: HashSet::new(),
             visible: true,
             counter: 0,
             unauthorized: 0,
+            connected: false,
         };
         // Counted from 0 for the back-off; the event says it from 1 (attempt 1 is the first reconnect).
         let mut attempt: u32 = 0;
@@ -190,14 +201,14 @@ impl Supervisor {
             let started = Instant::now();
             let outcome = state.cycle(&mut cancel).await;
 
-            let (reason, wait) = match outcome {
+            let (reason, wait, error) = match outcome {
                 Outcome::Cancelled => return,
                 Outcome::Fatal(error) => {
                     let _ = state.emit(&mut cancel, Err(error)).await;
 
                     return;
                 }
-                Outcome::Retry { reason, wait } => (reason, wait),
+                Outcome::Retry { reason, wait, error } => (reason, wait, error),
             };
 
             if started.elapsed() >= state.settings.stable_after {
@@ -206,7 +217,7 @@ impl Supervisor {
 
             let delay = state.delay(attempt, wait);
 
-            if !state.emit(&mut cancel, Ok(Event::Reconnecting { attempt: attempt.saturating_add(1), delay, reason })).await {
+            if !state.emit(&mut cancel, Ok(Event::Reconnecting { attempt: attempt.saturating_add(1), delay, reason, error })).await {
                 return;
             }
 
@@ -232,6 +243,8 @@ struct State {
     counter: u64,
     /// Handshakes refused with a 401 in a row: one is retried with a fresh session, the second ends the stream.
     unauthorized: u32,
+    /// A connection said hello: from then on a token provider that fails is waited out.
+    connected: bool,
 }
 
 impl State {
@@ -257,7 +270,7 @@ impl State {
         };
 
         match wait {
-            Wait::Exactly(duration) => duration.max(backoff()),
+            Wait::Exactly(duration) => duration.min(LONGEST_RETRY_AFTER).max(backoff()),
             Wait::Goodbye(duration) => duration + duration.mul_f64(1.5 * jitter),
             Wait::Backoff => backoff(),
         }
@@ -288,7 +301,7 @@ impl State {
         let ticket = tokio::select! {
             opened = sessions.open(endpoint) => match opened {
                 Ok(ticket) => ticket,
-                Err(error) => return Self::refused_session(error),
+                Err(error) => return self.refused_session(error),
             },
             () = cancelled(cancel) => return Outcome::Cancelled,
         };
@@ -299,7 +312,7 @@ impl State {
 
         let mut socket = tokio::select! {
             connected = tokio::time::timeout(timeout, connector.connect(&request)) => match connected {
-                Err(_) => return Outcome::Retry { reason: "the connection timed out".to_owned(), wait: Wait::Backoff },
+                Err(_) => return Outcome::Retry { reason: "the connection timed out".to_owned(), wait: Wait::Backoff, error: None },
                 Ok(Err(error)) => return self.refused_connection(error),
                 Ok(Ok(socket)) => socket,
             },
@@ -323,16 +336,18 @@ impl State {
         }
     }
 
-    fn refused_session(error: Error) -> Outcome {
+    fn refused_session(&self, error: Error) -> Outcome {
         let wait = match &error {
             Error::Api(api) => api.retry_after.map_or(Wait::Backoff, Wait::Exactly),
             _ => Wait::Backoff,
         };
 
-        if Self::cannot_be_fixed_by_asking_again(&error) {
+        let first_token = matches!(error, Error::TokenProvider { .. }) && !self.connected;
+
+        if first_token || Self::cannot_be_fixed_by_asking_again(&error) {
             Outcome::Fatal(StreamError::Session(error))
         } else {
-            Outcome::Retry { reason: format!("the session could not be opened: {error}"), wait }
+            Outcome::Retry { reason: format!("the session could not be opened: {error}"), wait, error: Some(Arc::new(error)) }
         }
     }
 
@@ -349,11 +364,11 @@ impl State {
             Some(401) if self.unauthorized == 0 => {
                 self.unauthorized = 1;
 
-                Outcome::Retry { reason: error.message, wait: Wait::Backoff }
+                Outcome::Retry { reason: error.message, wait: Wait::Backoff, error: None }
             }
             Some(status @ 400..=499) if !matches!(status, 408 | 429) => Outcome::Fatal(StreamError::Handshake { status, message: error.message }),
-            Some(408 | 429 | 503) => Outcome::Retry { reason: error.message, wait: error.retry_after.map_or(Wait::Backoff, Wait::Exactly) },
-            _ => Outcome::Retry { reason: error.message, wait: Wait::Backoff },
+            Some(408 | 429 | 503) => Outcome::Retry { reason: error.message, wait: error.retry_after.map_or(Wait::Backoff, Wait::Exactly), error: None },
+            _ => Outcome::Retry { reason: error.message, wait: Wait::Backoff, error: None },
         }
     }
 
@@ -368,7 +383,8 @@ impl State {
         match command {
             Command::Subscribe { id, subscription } => {
                 let sent = live.then(|| subscription.command(&id));
-                self.subscriptions.push(Entry { id, subscription, server_id: None });
+                let sent_symbols = subscription.symbols().to_vec();
+                self.subscriptions.push(Entry { id, subscription, server_id: None, sent_symbols, refused: false });
 
                 sent.into_iter().collect()
             }
@@ -422,8 +438,8 @@ impl State {
         tokio::select! {
             sent = tokio::time::timeout(timeout, socket.send(text)) => match sent {
                 Ok(Ok(())) => Ok(()),
-                Ok(Err(error)) => Err(Outcome::Retry { reason: format!("sending failed: {error}"), wait: Wait::Backoff }),
-                Err(_) => Err(Outcome::Retry { reason: "sending timed out".to_owned(), wait: Wait::Backoff }),
+                Ok(Err(error)) => Err(Outcome::Retry { reason: format!("sending failed: {error}"), wait: Wait::Backoff, error: None }),
+                Err(_) => Err(Outcome::Retry { reason: "sending timed out".to_owned(), wait: Wait::Backoff, error: None }),
             },
             () = cancelled(cancel) => Err(Outcome::Cancelled),
         }
@@ -438,7 +454,9 @@ impl State {
         }
 
         let left = Duration::from_millis(left as u64);
-        let wait = if left > self.settings.renew_margin { left - self.settings.renew_margin } else { left / 2 };
+        // `renew_margin` before the end, but never sooner than half the time left or ten seconds from now: a session that lasts about
+        // as long as the margin, or less, must not be renewed in a loop, one session request after the other.
+        let wait = left.saturating_sub(self.settings.renew_margin).max(left / 2).max(MIN_RENEW_WAIT);
 
         Some(Instant::now() + wait)
     }
@@ -446,6 +464,7 @@ impl State {
     async fn serve(&mut self, socket: &mut dyn Socket, cancel: &mut watch::Receiver<bool>) -> Outcome {
         for entry in &mut self.subscriptions {
             entry.server_id = None;
+            entry.refused = false;
         }
 
         self.dropped.clear();
@@ -457,6 +476,7 @@ impl State {
         let mut live = false;
         let mut goodbye: Option<Goodbye> = None;
         let mut pings: u64 = 0;
+        let mut renewals_failed: u32 = 0;
 
         loop {
             let silent_at = last_seen + self.settings.silence_timeout;
@@ -467,7 +487,7 @@ impl State {
                     last_seen = Instant::now();
 
                     match frame {
-                        Err(error) => return Outcome::Retry { reason: format!("the connection failed: {error}"), wait: Wait::Backoff },
+                        Err(error) => return Outcome::Retry { reason: format!("the connection failed: {error}"), wait: Wait::Backoff, error: None },
                         Ok(Frame::Activity) => {}
                         Ok(Frame::Close(code)) => return self.closed(code, goodbye.as_ref()),
                         Ok(Frame::Text(text)) => {
@@ -481,8 +501,20 @@ impl State {
                                 return outcome;
                             }
 
+                            let refusal = self.refusal_of(&message);
+                            // Nothing is read while the reader is behind: that wait is no silence of the server.
+                            let waiting = Instant::now();
+
                             if !self.emit(cancel, Ok(Event::Message(message))).await {
                                 return Outcome::Cancelled;
+                            }
+
+                            last_seen += waiting.elapsed();
+
+                            if let Some(refusal) = refusal {
+                                if let Some(outcome) = self.ended_by(refusal, socket, cancel).await {
+                                    return outcome;
+                                }
                             }
                         }
                     }
@@ -496,7 +528,7 @@ impl State {
                     }
                 }
                 () = sleep_until(silent_at) => {
-                    return Outcome::Retry { reason: format!("nothing was received for {} seconds", self.settings.silence_timeout.as_secs()), wait: Wait::Backoff };
+                    return Outcome::Retry { reason: format!("nothing was received for {} seconds", self.settings.silence_timeout.as_secs()), wait: Wait::Backoff, error: None };
                 }
                 () = pending_until(if renewal.is_none() { renew_at } else { None }) => {
                     renew_at = None;
@@ -509,6 +541,7 @@ impl State {
 
                     match opened {
                         Ok(ticket) => {
+                            renewals_failed = 0;
                             let id = self.next_id("r");
 
                             if let Err(outcome) = self.send(socket, cancel, &json!({ "op": "reauthorize", "id": id, "ticket": ticket.ticket })).await {
@@ -516,11 +549,20 @@ impl State {
                             }
                         }
                         Err(error) => {
-                            // Not asked again: the socket ends with its session and the reconnect opens the next, as in every SDK.
+                            // A token provider that failed is asked again after the back-off. Any other refusal is not: the socket
+                            // ends with its session and the reconnect opens the next, as in every SDK.
+                            if matches!(error, Error::TokenProvider { .. }) {
+                                renew_at = Some(Instant::now() + self.delay(renewals_failed, Wait::Backoff));
+                                renewals_failed = renewals_failed.saturating_add(1);
+                            }
+
+                            let waiting = Instant::now();
 
                             if !self.emit(cancel, Ok(Event::RenewalFailed { reason: error.to_string() })).await {
                                 return Outcome::Cancelled;
                             }
+
+                            last_seen += waiting.elapsed();
                         }
                     }
                 }
@@ -543,10 +585,18 @@ impl State {
     async fn before_delivery(&mut self, message: &Message, socket: &mut dyn Socket, cancel: &mut watch::Receiver<bool>, live: &mut bool, renew_at: &mut Option<Instant>) -> Result<(), Outcome> {
         match message {
             Message::Hello(hello) => {
+                self.connected = true;
                 *live = true;
                 self.unauthorized = 0;
                 *renew_at = self.renew_at(&hello.ts, &hello.expires_at);
-                let mut commands: Vec<Value> = self.subscriptions.iter().map(|entry| entry.subscription.command(&entry.id)).collect();
+                let mut commands: Vec<Value> = self
+                    .subscriptions
+                    .iter_mut()
+                    .map(|entry| {
+                        entry.sent_symbols = entry.subscription.symbols().to_vec();
+                        entry.subscription.command(&entry.id)
+                    })
+                    .collect();
 
                 if !self.visible {
                     commands.push(json!({ "op": "visibility", "state": "hidden" }));
@@ -565,12 +615,45 @@ impl State {
                     self.send(socket, cancel, &command).await?;
                 } else if let Some(entry) = self.subscriptions.iter_mut().find(|entry| entry.id == subscribed.id) {
                     entry.server_id = Some(subscribed.subscription_id.clone());
+                    // What changed while the answer was on its way had no id to go to: it is sent now.
+                    let symbols = entry.subscription.symbols();
+                    let add: Vec<String> = symbols.iter().filter(|symbol| !entry.sent_symbols.contains(symbol)).cloned().collect();
+                    let remove: Vec<String> = entry.sent_symbols.iter().filter(|symbol| !symbols.contains(symbol)).cloned().collect();
+
+                    if !add.is_empty() || !remove.is_empty() {
+                        let command = json!({ "op": "modify", "id": self.next_id("m"), "subscription_id": subscribed.subscription_id, "add_symbols": add, "remove_symbols": remove });
+                        self.send(socket, cancel, &command).await?;
+                    }
                 }
             }
             _ => {}
         }
 
         Ok(())
+    }
+
+    /// The id, code and message of a refused subscribe, when the message is one. It is marked refused on this connection.
+    fn refusal_of(&mut self, message: &Message) -> Option<StreamError> {
+        let Message::Error(refused) = message else { return None };
+        let id = refused.id.as_deref()?;
+        let entry = self.subscriptions.iter_mut().find(|entry| entry.id == id && entry.server_id.is_none() && !entry.refused)?;
+        entry.refused = true;
+
+        Some(StreamError::SubscriptionRefused { id: id.to_owned(), code: refused.code.clone(), message: refused.message.clone() })
+    }
+
+    /// The end of the stream after a refusal that left no subscription accepted or waiting. What the reader asked for meanwhile is
+    /// applied first, so a subscribe it made on seeing the message counts.
+    async fn ended_by(&mut self, refusal: StreamError, socket: &mut dyn Socket, cancel: &mut watch::Receiver<bool>) -> Option<Outcome> {
+        while let Ok(command) = self.commands.try_recv() {
+            for sent in self.apply(command, true) {
+                if let Err(outcome) = self.send(socket, cancel, &sent).await {
+                    return Some(outcome);
+                }
+            }
+        }
+
+        self.subscriptions.iter().all(|entry| entry.refused).then(|| Outcome::Fatal(refusal))
     }
 
     /// What the close of the socket means, by its code and the `goodbye` before it.
@@ -595,7 +678,7 @@ impl State {
         let wait = goodbye.and_then(|goodbye| goodbye.reconnect_after_ms).map_or(Wait::Backoff, |ms| Wait::Goodbye(Duration::from_millis(ms)));
         let reason = code.map_or_else(|| "the connection closed".to_owned(), |code| format!("the server closed the connection ({code})"));
 
-        Outcome::Retry { reason, wait }
+        Outcome::Retry { reason, wait, error: None }
     }
 }
 
@@ -742,6 +825,16 @@ mod tests {
             assert_eq!(gateway.sessions_opened(), 0, "{status}: no second request");
         }
 
+        {
+            let gateway = FakeGateway::new();
+            gateway.fail_next_session(api(429, Some("315360000")));
+            let mut handle = stream(&gateway);
+
+            let (_, delay) = reconnecting(&mut handle).await;
+
+            assert!(delay >= Duration::from_secs(3600) && delay <= Duration::from_secs(3602), "a Retry-After of ten years waits an hour: {delay:?}");
+        }
+
         for (status, retry_after, at_least) in [(429, Some("7"), 7), (503, Some("9"), 9), (500, None, 1), (408, None, 1)] {
             let gateway = FakeGateway::new();
             gateway.fail_next_session(api(status, retry_after));
@@ -812,6 +905,42 @@ mod tests {
         let more = tokio::time::timeout(Duration::from_secs(3600), handle.next()).await;
         assert!(more.is_err(), "no further event, no further request: {more:?}");
         assert_eq!(gateway.sessions_opened(), 1, "only the connection's own session was opened");
+        drop(server);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_session_that_lasts_about_as_long_as_the_renewal_margin_is_renewed_at_half_its_life_not_at_once() {
+        let gateway = FakeGateway::new();
+        let mut handle = quiet(&gateway);
+        let server = gateway.peer().await;
+        // 181 seconds left, one more than the margin of 180.
+        server.send(&json!({ "type": "hello", "ts": "2026-01-02T15:04:06Z", "expires_at": "2026-01-02T15:07:07Z", "protocol": "traderspost.stream.v1", "session_id": "ses_1", "heartbeat_interval_ms": 25000, "limits": { "max_connections": 2, "max_subscriptions": 25, "max_symbols": 100, "max_message_bytes": 16384 }, "accounts": [], "sources": [] }));
+        assert!(matches!(handle.next().await, Some(Ok(Event::Message(_)))));
+
+        assert!(tokio::time::timeout(Duration::from_secs(89), handle.next()).await.is_err());
+        assert_eq!(gateway.sessions_opened(), 1, "no renewal yet");
+        assert!(tokio::time::timeout(Duration::from_secs(2), handle.next()).await.is_err());
+        assert_eq!(gateway.sessions_opened(), 2, "renewed at half its life");
+        drop(server);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_reader_that_is_slower_than_the_silence_timeout_does_not_make_the_socket_look_silent() {
+        let gateway = FakeGateway::new();
+        let client = Client::builder().token("test-token").build().unwrap();
+        let mut handle = gateway.apply(client.stream(Endpoint::Market)).subscribe(Subscription::quotes(["AAPL"])).queue_capacity(1).connect().unwrap();
+        let server = gateway.peer().await;
+        // The hello fills the queue, and the frame after it waits for room.
+        server.hello();
+        server.send(&json!({ "type": "from.the.future" }));
+        tokio::time::sleep(Duration::from_secs(120)).await;
+
+        for _ in 0..2 {
+            assert!(matches!(handle.next().await, Some(Ok(Event::Message(_)))));
+        }
+
+        let more = tokio::time::timeout(Duration::from_secs(30), handle.next()).await;
+        assert!(more.is_err(), "the socket is not silent: {more:?}");
         drop(server);
     }
 

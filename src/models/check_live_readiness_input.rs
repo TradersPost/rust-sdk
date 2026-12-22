@@ -16,11 +16,11 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CheckLiveReadinessInput {
     /// The live connection the subscription would use. Left out, the connection the subscription has now.
-    #[serde(rename = "connection_id", default, skip_serializing_if = "Option::is_none")]
-    pub connection_id: Option<uuid::Uuid>,
+    #[serde(rename = "connection_id", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub connection_id: Option<Option<uuid::Uuid>>,
     /// The connection account to check, when it is not the connection itself. It has to belong to the connection.
-    #[serde(rename = "connection_account_id", default, skip_serializing_if = "Option::is_none")]
-    pub connection_account_id: Option<uuid::Uuid>,
+    #[serde(rename = "connection_account_id", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::compat::present")]
+    pub connection_account_id: Option<Option<uuid::Uuid>>,
 }
 
 impl CheckLiveReadinessInput {
