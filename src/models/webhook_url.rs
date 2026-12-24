@@ -13,7 +13,7 @@ use crate::models;
 use serde::{Deserialize, Serialize};
 
 /// WebhookUrl : A webhook's address. It is a secret: anyone holding it can send signals to the strategy.
-#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct WebhookUrl {
     /// The id of the webhook.
     #[serde(rename = "webhook_id")]

@@ -184,3 +184,79 @@ async fn the_path_of_the_gateway_is_the_prefix_of_the_stream_path_as_the_path_of
         assert_eq!(*requests.lock().unwrap(), vec!["POST /rest-prefix/v1/streaming/sessions HTTP/1.1".to_owned()], "REST honors the path of the base URL");
     }
 }
+
+#[tokio::test]
+async fn a_connection_dropped_in_the_middle_of_a_fragmented_message_is_reconnected() {
+    use tokio::io::AsyncWriteExt;
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/stream/market", listener.local_addr().unwrap());
+
+    tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        let callback = |_: &Request, mut response: Response| -> Result<Response, ErrorResponse> {
+            response.headers_mut().insert("Sec-WebSocket-Protocol", "traderspost.v1".parse().unwrap());
+
+            Ok(response)
+        };
+        let mut socket = tokio_tungstenite::accept_hdr_async(socket, callback).await.unwrap();
+        // The first fragment of a text message (no FIN), and then the connection is gone.
+        socket.get_mut().write_all(&[0x01, 0x03, b'{', b'"', b't']).await.unwrap();
+        socket.get_mut().shutdown().await.unwrap();
+    });
+
+    let mut stream = client().stream(Endpoint::Market).session_source(Local(url)).backoff(Duration::from_secs(3600), Duration::from_secs(3600)).connect().unwrap();
+
+    let next = stream.next().await;
+    assert!(matches!(next, Some(Ok(Event::Reconnecting { .. }))), "{next:?}");
+    stream.close().await;
+}
+
+#[tokio::test]
+async fn a_redirect_of_the_handshake_is_not_followed_with_the_ticket() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let elsewhere = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let location = format!("ws://{}/stream/market", elsewhere.local_addr().unwrap());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/stream/market", listener.local_addr().unwrap());
+
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let _ = socket.read(&mut [0; 8192]).await;
+        let answer = format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        socket.write_all(answer.as_bytes()).await.unwrap();
+    });
+
+    let mut stream = client().stream(Endpoint::Market).session_source(Local(url)).backoff(Duration::from_secs(3600), Duration::from_secs(3600)).connect().unwrap();
+
+    let Some(Ok(Event::Reconnecting { reason, .. })) = stream.next().await else { panic!("a reconnect") };
+    assert!(reason.contains("302"), "{reason}");
+    assert!(tokio::time::timeout(Duration::from_millis(100), elsewhere.accept()).await.is_err(), "nothing went to the other address");
+    stream.close().await;
+}
+
+#[tokio::test]
+async fn a_session_answer_that_is_cut_off_or_is_not_json_is_asked_for_again() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    for (length, body) in [(1000, r#"{"subprotocol":"#), (6, "<html>")] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let rest = format!("http://{}", listener.local_addr().unwrap());
+
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let _ = socket.read(&mut [0; 8192]).await;
+            let answer = format!("HTTP/1.1 201 Created\r\ncontent-type: application/json\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{body}");
+            socket.write_all(answer.as_bytes()).await.unwrap();
+            socket.shutdown().await.unwrap();
+        });
+
+        let client = Client::builder().token("test-token").base_url(rest).build().unwrap();
+        let mut stream = client.stream(Endpoint::Market).backoff(Duration::from_secs(3600), Duration::from_secs(3600)).connect().unwrap();
+
+        let next = stream.next().await;
+        assert!(matches!(next, Some(Ok(Event::Reconnecting { error: Some(_), .. }))), "{body}: {next:?}");
+        stream.close().await;
+    }
+}

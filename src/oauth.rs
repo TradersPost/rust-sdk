@@ -87,10 +87,11 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {
+    /// The cause of the error inside: that error itself is what this one displays, so naming it would print it twice.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::OAuth(error) => Some(error),
-            Error::Client(error) => Some(error),
+            Error::OAuth(error) => std::error::Error::source(error),
+            Error::Client(error) => std::error::Error::source(error),
         }
     }
 }
@@ -487,6 +488,11 @@ impl OAuth {
 
         require_https("base URL of the OAuth helpers", &config.base_url)?;
 
+        // Paths are added to it, and it is the issuer: a query or a fragment would swallow them.
+        if config.base_url.contains(['?', '#']) {
+            return Err(configuration("the base URL of the OAuth helpers must not have a query or a fragment".to_owned()));
+        }
+
         for (what, endpoint) in [
             ("sign-in page", &config.authorization_endpoint),
             ("token endpoint", &config.token_endpoint),
@@ -641,6 +647,9 @@ impl OAuth {
 
     /// Trades the code for tokens. `redirect_uri` is the one of the authorization request, exactly; `code_verifier` is the one of
     /// the [`AuthorizationRequest`]. A code works once: using it again is an `invalid_grant` that also revokes what it issued.
+    ///
+    /// After a call that got no answer (dropped, a timeout, a lost connection) or an unusable one, count the code as spent: never send
+    /// it again; sign in again.
     pub async fn exchange(&self, code: &str, redirect_uri: &str, code_verifier: &str, resource: Option<&str>) -> Result<TokenSet> {
         if code.is_empty() || redirect_uri.is_empty() {
             return Err(invalid("an exchange needs the code and the redirect URI"));
@@ -662,6 +671,10 @@ impl OAuth {
     /// Renews the access token. The refresh token rotates: store the one in the result. A server that answers none keeps the old
     /// one valid, so the result carries it. `scopes` asks for fewer scopes than the grant has (a scope the grant never had is an
     /// `invalid_scope`); empty keeps them all.
+    ///
+    /// After a call that got no answer (dropped, a timeout, a lost connection) or an unusable one, count the refresh token as spent:
+    /// never send it again, which revokes the grant; sign in again. So do not let it end with one caller's request: run it in a task
+    /// of its own (`tokio::spawn`).
     pub async fn refresh(&self, refresh_token: &str, scopes: &[Scope], resource: Option<&str>) -> Result<TokenSet> {
         if refresh_token.is_empty() {
             return Err(invalid("a refresh needs the refresh token"));
@@ -747,7 +760,15 @@ impl OAuth {
 
         let mut body: Vec<u8> = Vec::new();
 
-        while let Some(chunk) = response.chunk().await.map_err(transport)? {
+        loop {
+            let chunk = match response.chunk().await {
+                Ok(Some(chunk)) => chunk,
+                Ok(None) => break,
+                // The whole JSON is there: tokens that were rotated are not lost for the end of the connection after them.
+                Err(_) if status < 300 && serde_json::from_slice::<serde_json::Value>(&body).is_ok_and(|answer| answer.is_object()) => break,
+                Err(error) => return Err(transport(error)),
+            };
+
             if body.len() + chunk.len() > BODY_LIMIT {
                 return Err(OAuthError { status, ..OAuthError::local(OAuthError::BAD_RESPONSE, format!("the answer of {host} is larger than 1 MiB")) }.into());
             }
@@ -773,7 +794,7 @@ impl OAuth {
             return Err(refusal.into());
         }
 
-        serde_json::from_slice(&body).map_err(|error| OAuthError { status, ..OAuthError::local(OAuthError::BAD_RESPONSE, format!("the answer of {host} is not the JSON expected: {error}")) }.into())
+        serde_json::from_slice(&body).map_err(|error| OAuthError { status, ..OAuthError::local(OAuthError::BAD_RESPONSE, format!("the answer of {host} is not the JSON expected (line {}, column {})", error.line(), error.column())) }.into())
     }
 }
 
@@ -1237,6 +1258,91 @@ mod tests {
         OAuth::new(config).unwrap()
     }
 
+    /// How the answer of [`ends`] stops without being whole.
+    #[derive(Clone, Copy, Debug)]
+    enum Ending {
+        NoLastChunk,
+        ShortOfItsLength,
+        Stall,
+        CutGzip,
+    }
+
+    /// A server that answers one request with `body` and then ends the answer this way.
+    fn ends(body: &'static str, ending: Ending) -> String {
+        use std::io::{BufRead, BufReader, Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut connection = BufReader::new(listener.accept().unwrap().0);
+            let (mut line, mut length) = (String::new(), 0);
+
+            while connection.read_line(&mut line).unwrap() > 2 {
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse().unwrap();
+                }
+
+                line.clear();
+            }
+
+            connection.read_exact(&mut vec![0; length]).unwrap();
+
+            let size = u16::try_from(body.len()).unwrap();
+            let mut answer = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n".to_vec();
+
+            match ending {
+                Ending::NoLastChunk => answer.extend(format!("Transfer-Encoding: chunked\r\n\r\n{size:x}\r\n{body}\r\n").bytes()),
+                Ending::ShortOfItsLength | Ending::Stall => answer.extend(format!("Content-Length: {}\r\n\r\n{body}", body.len() + 1).bytes()),
+                // One stored block of a gzip member, which says more follows.
+                Ending::CutGzip => {
+                    answer.extend(format!("Content-Encoding: gzip\r\nContent-Length: {}\r\n\r\n", body.len() + 15).bytes());
+                    answer.extend(b"\x1f\x8b\x08\0\0\0\0\0\0\x03\0");
+                    answer.extend(size.to_le_bytes());
+                    answer.extend((!size).to_le_bytes());
+                    answer.extend(body.bytes());
+                }
+            }
+
+            let _ = connection.get_mut().write_all(&answer);
+
+            // Holds the connection until the client gives it up.
+            if matches!(ending, Ending::Stall) {
+                let _ = connection.read(&mut [0; 1]);
+            }
+        });
+
+        url
+    }
+
+    /// Whether each of the three calls that are answered with something shown once got it. They go at once: where the answer
+    /// stalls, each of them waits out the timeout.
+    async fn signs_in(body: &'static str, ending: Ending) -> [bool; 3] {
+        let app = || oauth(OAuthConfig::new("app").base_url(ends(body, ending)).timeout(Duration::from_millis(300)));
+        let (refreshing, exchanging, registering) = (app(), app(), app());
+        let verifier = "v".repeat(43);
+        let (refreshed, exchanged, registered) = tokio::join!(
+            refreshing.refresh("old", &[], None),
+            exchanging.exchange("code", "https://example.com/callback", &verifier, None),
+            registering.register("", &["https://example.com/callback"], ClientAuthMethod::None),
+        );
+
+        [
+            refreshed.is_ok_and(|tokens| tokens.refresh_token.as_deref() == Some("new")),
+            exchanged.is_ok_and(|tokens| tokens.refresh_token.as_deref() == Some("new")),
+            registered.is_ok_and(|registered| registered.client_id == "new"),
+        ]
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_is_whole_json_is_kept_when_the_connection_then_fails_and_one_cut_inside_it_is_not() {
+        let whole = r#"{"access_token":"a","token_type":"Bearer","expires_in":3600,"refresh_token":"new","client_id":"new"}"#;
+
+        for ending in [Ending::NoLastChunk, Ending::ShortOfItsLength, Ending::Stall, Ending::CutGzip] {
+            assert_eq!(signs_in(whole, ending).await, [true; 3], "{ending:?}");
+            assert_eq!(signs_in(&whole[..whole.len() - 1], ending).await, [false; 3], "{ending:?}");
+        }
+    }
+
     #[test]
     fn the_code_challenge_is_the_one_of_the_rfc_7636_example() {
         let vectors = vectors();
@@ -1686,5 +1792,25 @@ mod tests {
         let error = OAuthError { code: "invalid_grant".to_owned(), description: "No.".to_owned(), status: 400, retry_after: None, challenge: None };
 
         assert_eq!(error.to_string(), "traderspost: oauth invalid_grant: No. (HTTP 400)");
+    }
+
+    #[test]
+    fn a_base_url_with_a_query_or_a_fragment_is_refused() {
+        for bad in ["https://host.test?x=1", "https://host.test/p?", "https://host.test#f"] {
+            assert!(OAuth::new(OAuthConfig::new("c").base_url(bad)).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_report_of_the_error_chain_says_nothing_twice() {
+        for bad in [OAuth::new(OAuthConfig::new("c").base_url("ftp://host")).err().unwrap(), Error::OAuth(OAuthError::local(OAuthError::BAD_RESPONSE, "no issuer".to_owned()))] {
+            let shown = bad.to_string();
+            let mut source = std::error::Error::source(&bad);
+
+            while let Some(error) = source {
+                assert_ne!(error.to_string(), shown);
+                source = error.source();
+            }
+        }
     }
 }

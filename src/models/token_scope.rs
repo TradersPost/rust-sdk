@@ -74,7 +74,8 @@ impl<'de> Deserialize<'de> for TokenScope {
 
 impl Default for TokenScope {
     fn default() -> TokenScope {
-        Self::ReadColonAccount
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

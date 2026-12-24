@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::{SinkExt, StreamExt};
+#[cfg(feature = "native-tls")]
+use rustls_pki_types::{pem::PemObject, CertificateDer};
 use tokio_tungstenite::tungstenite::{self, client::ClientRequestBuilder, protocol::WebSocketConfig, protocol::frame::coding::CloseCode, Message};
 
 /// What a connector needs to open a socket.
@@ -108,13 +110,43 @@ impl WebSocketConnector {
     #[cfg(feature = "native-tls")]
     fn tls(&self) -> Result<Option<tokio_tungstenite::Connector>, ConnectError> {
         let Some(pem) = &self.ca_certificate else { return Ok(None) };
-        let certificate = native_tls::Certificate::from_pem(pem).map_err(|_| ConnectError::new("the CA certificate is not a valid PEM certificate"))?;
-        let connector = native_tls::TlsConnector::builder().add_root_certificate(certificate).build().map_err(|_| ConnectError::new("the TLS connector cannot be built"))?;
+        let invalid = || ConnectError::new("the CA certificate is not a valid PEM certificate");
+        let mut builder = native_tls::TlsConnector::builder();
+        // Split as the REST client splits it, so that one file means the same to both. `native_tls::Certificate::stack_from_pem`
+        // does not: on macOS it refuses a file that holds a key too.
+        let mut certificates = CertificateDer::pem_slice_iter(pem).peekable();
+        certificates.peek().ok_or_else(invalid)?;
+
+        for certificate in certificates {
+            let certificate = certificate.map_err(|_| invalid())?;
+            builder.add_root_certificate(native_tls::Certificate::from_der(&certificate).map_err(|_| invalid())?);
+        }
+
+        let connector = builder.build().map_err(|_| ConnectError::new("the TLS connector cannot be built"))?;
 
         Ok(Some(tokio_tungstenite::Connector::NativeTls(connector)))
     }
 
-    #[cfg(not(feature = "native-tls"))]
+    #[cfg(all(not(feature = "native-tls"), feature = "rustls"))]
+    fn tls(&self) -> Result<Option<tokio_tungstenite::Connector>, ConnectError> {
+        if self.ca_certificate.is_some() {
+            return Err(ConnectError::new("a CA certificate for the streams needs the native-tls feature: use SSL_CERT_FILE or your own Connector"));
+        }
+
+        // The provider is named: left to rustls, a program with a second one (`ring` beside `aws-lc-rs`) and no default panics.
+        let provider = rustls::crypto::CryptoProvider::get_default().cloned().unwrap_or_else(|| std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()));
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+        let config = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map_err(|_| ConnectError::new("the TLS provider supports no safe protocol version"))?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+
+        Ok(Some(tokio_tungstenite::Connector::Rustls(std::sync::Arc::new(config))))
+    }
+
+    #[cfg(not(any(feature = "native-tls", feature = "rustls")))]
     fn tls(&self) -> Result<Option<tokio_tungstenite::Connector>, ConnectError> {
         match self.ca_certificate {
             Some(_) => Err(ConnectError::new("a CA certificate for the streams needs the native-tls feature: use SSL_CERT_FILE or your own Connector")),
@@ -133,7 +165,7 @@ impl Connector for WebSocketConnector {
         let (socket, response) = match tokio_tungstenite::connect_async_tls_with_config(builder, Some(config), false, self.tls()?).await {
             Ok(connected) => connected,
             Err(tungstenite::Error::Http(response)) => {
-                let retry_after = response.headers().get("retry-after").and_then(|value| value.to_str().ok()).and_then(|value| value.trim().parse::<u64>().ok()).map(Duration::from_secs);
+                let retry_after = response.headers().get("retry-after").and_then(|value| value.to_str().ok()).and_then(crate::error::parse_retry_after);
                 let status = response.status().as_u16();
 
                 return Err(ConnectError { message: format!("the server refused the connection with HTTP {status}"), status: Some(status), retry_after });
@@ -189,5 +221,39 @@ impl Socket for TungsteniteSocket {
             while let Some(Ok(_)) = self.socket.next().await {}
         })
         .await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A server that refuses the upgrade and names the moment to come back.
+    #[tokio::test]
+    async fn a_refused_handshake_with_a_retry_after_date_says_how_long_to_wait() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/stream/market", server.local_addr().unwrap());
+        let date = httpdate::fmt_http_date(std::time::SystemTime::now() + Duration::from_secs(120));
+        tokio::spawn(async move {
+            let (mut socket, _) = server.accept().await.unwrap();
+            let _ = socket.read(&mut [0; 4096]).await;
+            let answer = format!("HTTP/1.1 503 Service Unavailable\r\nRetry-After: {date}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            socket.write_all(answer.as_bytes()).await.unwrap();
+        });
+
+        let request = ConnectRequest { url, ticket: "t".to_owned(), subprotocol: "traderspost.v1".to_owned() };
+        let error = WebSocketConnector::default().connect(&request).await.err().unwrap();
+        let wait = error.retry_after.expect("a wait");
+
+        assert!(wait > Duration::from_secs(60) && wait <= Duration::from_secs(121), "{wait:?}");
+    }
+
+    /// With rustls alone the connector brings its own configuration: left to the library, two crypto providers in one program panic it.
+    #[cfg(all(feature = "rustls", not(feature = "native-tls")))]
+    #[test]
+    fn the_rustls_connector_names_its_crypto_provider() {
+        assert!(matches!(WebSocketConnector::default().tls(), Ok(Some(tokio_tungstenite::Connector::Rustls(_)))));
     }
 }

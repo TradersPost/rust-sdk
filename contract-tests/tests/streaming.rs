@@ -500,6 +500,18 @@ async fn the_other_close_codes_reconnect_and_a_goodbye_sets_the_wait() {
         assert!(reason.contains(&code.to_string()), "{reason}");
     }
 
+    // Six quick closes grew the back-off to its cap: a shorter wait asked by the server does not cut it.
+    let peer = rig.peer().await;
+    peer.hello();
+    next_message(&mut stream).await;
+    peer.send(&json!({ "type": "goodbye", "ts": HELLO_TS, "reason": "going_away", "reconnect_after_ms": 5000 }));
+    next_message(&mut stream).await;
+    peer.close(4503);
+    let (_, delay, _) = next_reconnecting(&mut stream).await;
+    assert_eq!(delay, Duration::from_secs(30));
+
+    let mut rig = Rig::new();
+    let mut stream = rig.builder(Endpoint::Market).connect().unwrap();
     let peer = rig.peer().await;
     peer.hello();
     next_message(&mut stream).await;

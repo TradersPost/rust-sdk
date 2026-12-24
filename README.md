@@ -8,7 +8,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 | Package | crate `traderspost` (`use traderspost::Client;`) |
 | Requires | Rust 1.89 or newer |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
-| Status | **Preview.** Version 0.4.0 is published to crates.io. |
+| Status | **Preview.** Version 0.5.0 is published to crates.io. |
 
 ## Install
 
@@ -18,7 +18,7 @@ cargo add tokio --features macros,rt-multi-thread
 ```
 
 The `streaming` feature is for [real-time streams](#streaming): leave it out if you only call the REST API. The second line is what a program
-with `#[tokio::main]` needs. Or name `traderspost = "0.4.0"` in `Cargo.toml`. The code says `use traderspost::Client;`.
+with `#[tokio::main]` needs. Or name `traderspost = "0.5.0"` in `Cargo.toml`. The code says `use traderspost::Client;`.
 
 The client is async and needs a runtime such as [Tokio](https://tokio.rs) to run. Real-time [streaming](#streaming) is the optional cargo feature `streaming`; the TLS library and the minimum Rust version are under [Configuration](#configuration).
 
@@ -61,19 +61,26 @@ token for [Authentication](#authentication): the account of the person who appro
    comes from the authorization server you asked (the `iss` of RFC 9207). A redirect that repeats `state`, `iss` or `code` is refused.
    When the person said no, or anything is wrong, it raises `oauth::Error` (its `OAuth` variant holds an `OAuthError`), and the code is not used.
 5. **Trade the code for tokens** with `oauth.exchange(code, redirect_uri, code_verifier, None).await` and the code verifier. A code works once: using it twice is an
-   `invalid_grant` that also revokes the tokens it gave. If the call ends in a connection or timeout error, the server may already have
+   `invalid_grant` that also revokes the tokens it gave. If the call ends without an answer (a connection or timeout error, or a call
+   you cancelled or aborted), or with an answer that cannot be used (a proxy's 5xx, not JSON, too large), the server may already have
    spent the code: start the sign-in again rather than send it twice.
 6. **Use the access token** as the token of the client, where you would pass a personal API token ([Authentication](#authentication)).
 7. **Renew it** with `oauth.refresh(refresh_token, &[], None).await` before it ends (`tokens.expired(margin)` (`margin` is a `Duration`) says when). The refresh token changes at each renewal:
    **store the new one**, and keep the tokens like passwords. A renewal may ask for fewer scopes than the approval gave, never more.
-   After a connection or timeout error the old refresh token may already be spent, and sending a spent one again revokes the whole
-   grant: if the renewal fails that way, sign the person in again instead of retrying with it.
+   A renewal that ends without an answer (a connection or timeout error, or a call you cancelled or aborted), or with an answer that
+   cannot be used (a proxy's 5xx, not JSON, too large), may already have spent the old refresh token, and sending a spent one again
+   revokes the whole grant: sign the person in again instead of retrying with it.
    A program that renews by itself (a token provider) therefore forgets the refresh token before it sends it, and keeps the new tokens in
-   memory before it stores them, so a failure of either step never sends a spent token.
+   memory before it stores them, so a failure of either step never sends a spent token. It lets a renewal that has started finish and
+   keeps its tokens, also when the caller that needed them gives up or the program is about to end.
+   Programs that share one stored token need a lock that all of them take. Under it, each reads the stored tokens again and renews only
+   if those have expired. It stores them **without** the refresh token before it sends it, so none is there to be sent twice, and stores
+   the new tokens before it lets the lock go. If the renewal fails, it puts the old token back and never sends it again itself: another
+   program, or a restart, may try it once. A program that finds no refresh token signs the person in again.
 
 The tokens come back as `TokenSet`. The SDK does not store them, does not renew them by itself and does not listen for the
 redirect: your app does, in the way its kind of app does it (a web page, a command line tool on a loopback address, a private-use
-address scheme on a phone). Printing a `TokenSet` or turning it into JSON (`json_encode`, `JSON.stringify`) leaves the
+address scheme on a phone). Printing a `TokenSet` or turning it into JSON leaves the
 tokens out on purpose, so store the access token, the refresh token, the expiry and the scopes yourself
 (in an encrypted store, like a password) and rebuild the `TokenSet` from them with `TokenSet::new(access_token, "Bearer", Some(refresh_token), scopes, Some(expires_at))`.
 
@@ -205,9 +212,18 @@ async fn fake_server() -> String {
 
 **A token that changes while the program runs.** `token_provider` takes the place of `token`: the client asks your function before every
 request and before every streaming session, keeps no value and refreshes nothing. Keep the `TokenSet`, refresh it when it has `expired`
-and return `access_token`. A refresh token works once, and sending a spent one revokes the grant: the mutex makes one refresh at a time,
-the refresh token is taken out before it is sent (a refresh that fails may have spent it, so the person signs in again), and the new
-tokens are kept in memory before they are stored (a store that fails leaves the program with the good ones).
+and return `access_token`. The example follows the rules of [Sign in with OAuth](#sign-in-with-oauth) for a renewal:
+
+- A renewal runs in a task of its own, shared by the calls: a call that is dropped or times out is not sent, and the renewal goes on.
+- A program that ends while a renewal runs loses the new tokens, so wait for it first:
+
+  ```text
+  let (client, renewals) = client_for(oauth, store, traderspost::Client::builder())?;
+  // ... use the client, then before the program ends:
+  if let Err(error) = renewals.wait().await {
+      eprintln!("the token was not renewed, sign in again: {error}");
+  }
+  ```
 
 ```rust
 use std::sync::Arc;
@@ -215,30 +231,114 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 use traderspost::oauth::{OAuth, TokenSet};
 
-fn client_for(oauth: OAuth, tokens: TokenSet, save: fn(&TokenSet) -> std::io::Result<()>) -> Result<traderspost::Client, traderspost::Error> {
-    let tokens = Arc::new(Mutex::new(tokens));
+type Failure = Box<dyn std::error::Error + Send + Sync>;
 
-    traderspost::Client::builder()
+/// Your storage of the tokens, shared by every process that uses them.
+trait TokenStore: Send + Sync + 'static {
+    /// A lock that holds across processes (a file or database lock), given up when it is dropped.
+    fn lock(&self) -> Result<Box<dyn Send>, Failure>;
+    fn load(&self) -> Result<TokenSet, Failure>;
+    fn save(&self, tokens: &TokenSet) -> Result<(), Failure>;
+}
+
+#[derive(Default)]
+struct State {
+    tokens: Option<TokenSet>,
+    /// Renewed here, but the store did not take them.
+    unsaved: Option<TokenSet>,
+    /// The refresh token this process must never send again.
+    failed: Option<String>,
+    /// Why the last renewal failed.
+    error: Option<String>,
+}
+
+/// The renewals of a client. Call `wait` before the program ends: a renewal is a task, and ends with the runtime.
+struct Renewals(Arc<Mutex<State>>);
+
+impl Renewals {
+    async fn wait(&self) -> Result<(), String> {
+        self.0.lock().await.error.clone().map_or(Ok(()), Err)
+    }
+}
+
+async fn renew<S: TokenStore>(oauth: &OAuth, store: Arc<S>, state: &mut State) -> Result<(), Failure> {
+    let locking = store.clone();
+    let _lock = tokio::task::spawn_blocking(move || locking.lock()).await??;
+    let mut stored = store.load()?; // read again: another process may have renewed them
+
+    if stored.refresh_token.is_none() {
+        stored = state.unsaved.clone().unwrap_or(stored);
+    }
+
+    if !stored.expired(Duration::from_secs(60)) {
+        state.tokens = Some(stored);
+
+        return Ok(());
+    }
+
+    let token = stored.refresh_token.clone().filter(|token| state.failed.as_ref() != Some(token));
+    let token = token.ok_or("sign in again: there is no refresh token that is safe to send")?;
+
+    // Not in the store while it is sent: whoever sends it a second time revokes the grant, its access tokens too.
+    let mut without = stored.clone();
+    without.refresh_token = None;
+    store.save(&without)?;
+    state.unsaved = None;
+
+    match oauth.refresh(&token, &[], None).await {
+        Ok(next) => {
+            if let Err(error) = store.save(&next) {
+                eprintln!("the new tokens are not stored: {error}");
+                state.unsaved = Some(next.clone());
+            }
+
+            state.tokens = Some(next);
+
+            Ok(())
+        }
+        Err(error) => {
+            state.failed = Some(token);
+
+            if let Err(error) = store.save(&stored) {
+                eprintln!("the refresh token is not put back, sign in again: {error}");
+            }
+
+            Err(error.into())
+        }
+    }
+}
+
+/// A client whose token is renewed when it expires.
+fn client_for<S: TokenStore>(oauth: OAuth, store: Arc<S>, builder: traderspost::ClientBuilder) -> Result<(traderspost::Client, Renewals), traderspost::Error> {
+    let state = Arc::new(Mutex::new(State::default()));
+    let renewals = Renewals(state.clone());
+
+    let client = builder
         .token_provider(move || {
-            let (oauth, tokens) = (oauth.clone(), tokens.clone());
+            let (oauth, store, state) = (oauth.clone(), store.clone(), state.clone());
 
             async move {
-                let mut tokens = tokens.lock().await;
+                let mut state = state.lock_owned().await;
 
-                if tokens.expired(Duration::from_secs(60)) {
-                    // Taken, so it is never sent twice.
-                    let spent = tokens.refresh_token.take().ok_or("sign in again: there is no refresh token that is safe to send")?;
-                    *tokens = oauth.refresh(&spent, &[], None).await?; // in memory first
-
-                    if let Err(error) = save(&tokens) { // your storage
-                        eprintln!("the new tokens are not stored: {error}");
-                    }
+                if let Some(tokens) = state.tokens.as_ref().filter(|tokens| !tokens.expired(Duration::from_secs(60))) {
+                    return Ok(tokens.access_token.clone());
                 }
 
-                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(tokens.access_token.clone())
+                // A task of its own, which holds the lock until it ends: the server may have rotated the token when this call is
+                // dropped, and the answer must still be kept. The other calls wait for the lock.
+                tokio::spawn(async move {
+                    let renewed = renew(&oauth, store, &mut state).await;
+                    state.error = renewed.as_ref().err().map(ToString::to_string);
+                    renewed?;
+
+                    Ok::<_, Failure>(state.tokens.as_ref().map(|tokens| tokens.access_token.clone()).unwrap_or_default())
+                })
+                .await?
             }
         })
-        .build()
+        .build()?;
+
+    Ok((client, renewals))
 }
 ```
 
@@ -324,11 +424,11 @@ The fields of an order (`CreateOrderInput`, `ModifyOrderInput`) stay a plain `Op
 | Builder method | Default | |
 |---|---|---|
 | `token(..)` | `TRADERSPOST_TOKEN` from the environment | The personal API token or OAuth access token. |
-| `token_provider(..)` | none | In place of `token(..)`, never with it: an async function that returns the access token to send now, asked before every request and every streaming session. |
+| `token_provider(..)` | none | In place of `token(..)`, never with it: an async function that returns the access token to send now, asked before every request and every streaming session. The wait for it counts against the timeout of the call: past it the call fails as a timeout with nothing sent. A function that blocks its thread is not covered. |
 | `base_url(..)` | `https://api.traderspost.io` (never read from the environment: see [Another environment](#another-environment-development-and-testing)) | Another server: a local API, a proxy, a stub in a test. An invalid URL fails `build()` with `Error::Config`. |
 | `gateway_url(..)` | the address each streaming session gives (never read from the environment) | Moves the [streams](#streaming) to a relay, a proxy or a local gateway: `wss://relay.internal:8443`. The scheme, host and port of the session's address are replaced, and the path of the gateway is the prefix of the session's path, as the path of `base_url(..)` is for REST (`https://proxy.example/tp` reaches `wss://proxy.example/tp/stream/market`; a trailing slash makes no difference). An invalid value fails `build()` with `Error::Config`. |
 | `timeout(..)` | 30 seconds | How long one request may take, from sending to the whole answer (headers and body). A request that takes longer fails with a timeout error. |
-| `http_client(..)` | a new `reqwest::Client` | Your own `reqwest::Client`: proxy, TLS roots, connection pool. Its own timeout stays unless you set `timeout(..)`. |
+| `http_client(..)` | a new `reqwest::Client` | Your own `reqwest::Client`: proxy, TLS roots, connection pool. Its own timeout stays unless you set `timeout(..)`. It must not retry: an error names one attempt, and an earlier one may have delivered the order. A write without an answer through it is of unknown outcome, also when the connection never opened. |
 | `user_agent_suffix(..)` | none | Added to the `User-Agent`: `traderspost-rust/<version> my-app/2.0`. |
 
 ```rust
@@ -414,7 +514,7 @@ let client = traderspost::Client::builder().http_client(http).build()?;
 
 ## Pagination
 
-A list call answers one page: `data` holds the items and `pagination.next_cursor` is the `cursor` of the next page. To walk every item without handling cursors, use `paginate()` in place of `send()` at the end of the builder. It answers a `Pager`, a `futures::Stream` of `Result<Item, Error>`, which owns the client it needs (return it, or move it to another task). It requests a page only when the loop needs one, so you can stop early and the requests stop with you: nothing is read ahead, and no helper collects everything (each page is one request, so you decide how many to make). It keeps the filters you set, `limit` sets the size of a page, and the walk ends when the API says there is no next page or a page repeats its cursor. The stream yields the error and ends.
+A list call answers one page: `data` holds the items and `pagination.next_cursor` is the `cursor` of the next page. To walk every item without handling cursors, use `paginate()` in place of `send()` at the end of the builder. It answers a `Pager`, a `futures::Stream` of `Result<Item, Error>`, which owns the client it needs (return it, or move it to another task). It requests a page only when the loop needs one, so you can stop early and the requests stop with you: nothing is read ahead, and no helper collects everything (each page is one request, so you decide how many to make). It keeps the filters you set, `limit` sets the size of a page, and the walk ends when the API says there is no next page or a page repeats its cursor. The stream yields the error and ends. Quotes and the expirations and strikes of options are not paged, so there is no next page to ask for: a call quotes at most 25 symbols, and strikes are the 12 rows nearest the current price unless you ask for more (200 at most).
 
 ```rust
 let mut strategies = client.strategies().list().owned(true).paginate();
@@ -512,7 +612,7 @@ async fn main() -> Result<(), traderspost::Error> {
 
 Every call answers `Result<T, traderspost::Error>`, one type for the whole client. `Error::Api(Box<ApiError>)` is the API's answer; `Error::Transport { .. }` no answer; `Error::Decode { .. }`, `Error::Config(..)` and `Error::InvalidArgument(..)` the rest. `error.kind()` answers an `ErrorKind` to branch on, with helpers (`is_not_found()`, `is_validation()`, `is_rate_limit()`, ...).
 
-There is one kind for each status in the table below, and any other status has its own kind, so no refusal is lost. Connection, timeout, configuration and invalid-argument errors are not answers of the API: nothing answered, or nothing was sent.
+There is one kind for each status in the table below, and any other status has its own kind, so no refusal is lost. Connection, timeout, configuration and invalid-argument errors are not answers of the API: no whole answer arrived, or nothing was sent.
 
 | Status | `ErrorKind` (helper) | When |
 |---|---|---|
@@ -527,7 +627,7 @@ There is one kind for each status in the table below, and any other status has i
 | 5xx | `Server` (`is_server()`) | the API or a broker behind it failed |
 | any other (405, 410, 413, ...) | `Other`, with the status kept | a refusal without a kind of its own |
 | 2xx | `Decode` | the answer cannot be read as what the operation documents |
-| none | `Connection` (`is_connection()`) | no answer: refused, reset, DNS, TLS |
+| none | `Connection` (`is_connection()`) | no whole answer arrived: refused, reset, cut off, DNS, TLS |
 | none | `Timeout` (`is_timeout()`) | the deadline passed, before the headers or while the body was read |
 | none | `Config` | the client was built without a token, or with an option that cannot work: nothing was sent |
 | none | `InvalidArgument` (`is_invalid_argument()`) | an argument the client refuses before sending it: nothing was sent |
@@ -558,8 +658,8 @@ What an error holds (the status, the headers, the body and the problem only when
 | `request_id()` | the id to quote to TradersPost support (the problem's, else the `X-Request-Id` header) |
 | `retry_after()` | how long the API asked to wait, from `Retry-After` as seconds or as an HTTP date (an `Option<Duration>`) |
 | `headers()` | all the headers of the answer |
-| `body()` | the body of the answer exactly as it came |
-| `idempotency_key()` | for a write, the `Idempotency-Key` it was sent with (yours, or the one the SDK made), also when no answer came; empty for a read |
+| `body()` | the body of the answer, not parsed |
+| `idempotency_key()` | for a write, the `Idempotency-Key` it was sent with (yours, or the one the SDK made), also when no whole answer came; empty for a read |
 | `retryable()` | advice: whether sending the same call again is safe (below) |
 | `outcome_unknown()` | whether a write may have been applied (below) |
 
@@ -567,19 +667,24 @@ What an error holds (the status, the headers, the body and the problem only when
 
 `Error::Transport { timeout, retryable, outcome_unknown, idempotency_key, .. }` is no answer: the connection failed (`ErrorKind::Connection`) or the deadline passed (`ErrorKind::Timeout`). Its message has the causes (`error sending request: ... Connection refused`) and `source()` is the cause. `Error::Decode { outcome_unknown, idempotency_key, .. }` is an answer that could not be read; for a write `outcome_unknown` is true and `idempotency_key` is the key it was sent with. `Error::Config(..)` is a client that is not set up right (no token, a bad option) and `Error::InvalidArgument(..)` an argument of the call that is not usable (nothing was sent); both are outside the API branch.
 
-`retryable` is advice only: the SDK never retries a call, you decide. **`outcome_unknown`** is true only for a write that may have been applied and for which there is no definitive answer: a problem body that says `outcome_unknown: true` marks a write so on any status, a `4xx` included, as is a write answered `409` `idempotency_in_progress`, and a read and a preview never are; [Retries and idempotency](#retries-and-idempotency) says when, and what to do then.
+An error about a success answer keeps it in `body()`, except for an answer that holds a secret (`strategies().get_webhook`, `strategies().rotate_webhook`, `streaming().open`): there `body()` answers nothing, the message says it was left out, and there is no `source()`. An `OAuthError` never has the body. No error message repeats what a success answer held; the `source()` of other decode errors is the parser's, which may quote a value.
+
+`retryable` is advice only: the SDK never retries a call, you decide. **`outcome_unknown`** is true only for a write that may have been applied and for which there is no definitive answer: a problem body that says `outcome_unknown: true` marks a write so on any status, a `4xx` included, as is a write answered `409` `idempotency_in_progress` (or a `409` whose body names no code), and a read and a preview never are; [Retries and idempotency](#retries-and-idempotency) says when, and what to do then.
 
 ## Retries and idempotency
 
 **The SDK never retries a call: handle a failure yourself.** One call is one request: no repeat, no backoff, no sleeping on `Retry-After`, and no
 option to turn retries on. Whether to repeat a call, when and how many times is yours to decide. A timeout, a `429`, a `5xx` or a lost connection
-fails the call at once with an error (`Error`), and it holds what you need to decide (see [Errors](#errors)). A connection or timeout error has its cause as `source()`. The timeout covers
+fails the call at once with an error (`Error`), and it holds what you need to decide (see [Errors](#errors)). A connection or timeout error has its cause as `source()`. A repeated key of `rotate_webhook` is the exception to the first result being answered: the new URL is a secret and is not kept, so the call fails with `Error::Api` and the code `secret_not_replayed`. So does any answer to a rotation (not a dry run) without a URL. Read the URL with `strategies().get_webhook()`, and do not rotate again with a new key. A `symbols` or `asset_classes` filter that names nothing (an empty list) is refused with `Error::InvalidArgument` before anything is sent: the API would refuse it with a `422`. The timeout covers
 the whole answer, headers and body.
 
 Every write (`POST`, `PUT`, `PATCH`, `DELETE`) carries an `Idempotency-Key`: a random UUID for each call, or yours (`.idempotency_key("key")` on the builder). The error of a
 failed write names the key it was sent with (`error.idempotency_key()`). To repeat a write, send it again with the **same** key: the API answers the first
 result if the call was applied and applies it once if not, so nothing is done twice. A new key is a new call. The API keeps a key for 24 hours and answers a
-repeated key with the first result and the header `Idempotent-Replayed: true`. A call that failed before anything was applied does not use its key up. When
+repeated key with the first result and the header `Idempotent-Replayed: true`. One answer is not repeated in full: the new URL of a rotated
+strategy webhook is a secret, so a repeated key of that call says the rotation was applied and leaves the URL out, and the SDK reports it as an
+error with the code `secret_not_replayed`. Read the URL with the get-webhook call (`GET /v1/strategies/{id}/webhook`); do not
+rotate again with a new key, which replaces the URL again. A call that failed before anything was applied does not use its key up. When
 the answer says the key is kept (`Idempotency-Key-Kept: true`) the call may have been applied: the same key is refused with a `409`
 `idempotency_in_progress` until the first call is settled, so read the state first. A missed order is better than a duplicate one.
 
@@ -603,7 +708,7 @@ match client.strategies().enable("strategy-id").send().await {
 `error.retryable()` is **advice only**, and the SDK never acts on it. It is true only where repeating the same call (a write: with the same idempotency key)
 is safe:
 
-- A read: after a `429`, `502`, `503` or `504`, and when no answer came (a timeout included).
+- A read: after a `429`, `502`, `503` or `504`, and when no whole answer came (a timeout included).
 - A write: only after a `429`, after a `503` that carries `Retry-After` and does not say `outcome_unknown` or `Idempotency-Key-Kept: true`, and after a
   connection that failed before the request was sent (host not found, connection refused).
 - A write that reaches a broker (placing, modifying or cancelling an order, cancelling all orders, closing a position, closing all positions, and the
@@ -613,17 +718,17 @@ is safe:
   state, then decide), and for every other `4xx`.
 
 `error.outcome_unknown()` is true only for a **write** that may have been applied, with no definitive answer. A problem body that says
-`outcome_unknown: true` marks a write unknown on **any** status, a `422` included. It is also true for a write after a timeout, a lost connection or a
-stalled body once the request was sent, a success answer that cannot be read, a `408`, or a bare `502`, `503` or `504` (a `503` without `Retry-After`,
-or one that says `Idempotency-Key-Kept: true`); a `500` or any other `5xx` never counts on its own for a write that does not reach a broker. For a write
+`outcome_unknown: true`, or an answer with `Idempotency-Key-Kept: true`, marks a write unknown on **any** status, a `422` or a `500` included. It is also true for a write after a timeout, a lost connection or a
+stalled body once the request was sent, a success answer that cannot be read, a `408`, or a bare `502`, `503` or `504` (a `503` without `Retry-After`); a `500` or any other `5xx` never counts on its own for a write that does not reach a broker. For a write
 that reaches a broker (the list above) any `5xx` (`500`, `502`, `503` with or without `Retry-After`, `504`) and a `408` leave the outcome unknown,
-whatever `Retry-After` or the body say: the API cannot tell whether the order reached the broker. It is never true for a read or a preview (a dry run
-changes nothing), whatever the answer says, nor for a failure before the request was sent, nor for a `429` or another `4xx` whose body does not say it
+whatever `Retry-After` or the body say: the API cannot tell whether the order reached the broker. A `5xx` whose
+compressed body cannot be read leaves any write of unknown outcome, also with `Retry-After`: the unread body may have said so. It is never true for a read or a preview (a dry run
+changes nothing), whatever the answer says, nor for a failure before the request was sent, nor for a `429` or another `4xx` whose body and headers do not say it
 (one exception, below), and never together with the advice to retry. **When the
 outcome is unknown the call may have been applied: read the state, or repeat it with the same idempotency key; never repeat it with a new key.**
 
-The exception is a write answered `409` `idempotency_in_progress`: its outcome is unknown too, because the answer does not say whether the first
-call was applied. It comes when a key is used again while the first call is still running (also when the HTTP library underneath sent the same request
+The exception is a write answered `409` `idempotency_in_progress`, or a `409` whose body names no code: its outcome is unknown too, because the answer does not say whether the first
+call was applied. That code comes when a key is used again while the first call is still running (also when the HTTP library underneath sent the same request
 a second time over a connection that had died), or when the key was kept by a call that may have been applied. With `Retry-After` the first call is
 still running: wait that long and send the same request with the same key. Without `Retry-After` the same key is not run again: read the state, and
 only if the change did not happen send it with a new key.
@@ -680,7 +785,7 @@ Real-time streams need the `streaming` cargo feature, which adds the WebSocket l
 
 ```toml
 [dependencies]
-traderspost = { version = "0.4.0", features = ["streaming"] }
+traderspost = { version = "0.5.0", features = ["streaming"] }
 ```
 
 `client.stream(Endpoint::Market)` is a stream of quotes and `client.stream(Endpoint::Trading)` one of orders and positions. Add what you want with `subscribe(..)`, then `connect()` inside a Tokio runtime. The stream is a `futures::Stream` of `Result<Event, StreamError>`: read it with `next().await` (or `StreamExt`).
@@ -770,6 +875,9 @@ A subscription names what to watch:
 
 Every subscription is sent again after each reconnect, so you subscribe once. A subscription over the limits of your plan is refused.
 
+The gateway limits how fast commands may arrive, so the SDK paces what it sends: more than 15 subscriptions take a moment to start (100
+take about 11 seconds), and so they do again after a reconnect. Those already accepted deliver meanwhile.
+
 `Subscription::quotes(["AAPL"]).min_interval_ms(250).sources([..])` and `Subscription::orders_and_positions()` build one. Add and drop subscriptions of a running stream with `stream.control()` (`subscribe`, `unsubscribe`, `modify_symbols`, `resync`, `set_visible`); the control can be cloned and sent to other tasks.
 
 ### TradersPost Paper accounts
@@ -801,8 +909,7 @@ let mut quotes = client.stream(Endpoint::Market).subscribe(Subscription::quotes(
 You read messages; the stream does the rest, for each socket on its own:
 
 - **A new session for every connection**, because a ticket works once. It connects with the subprotocol `traderspost.v1` and the ticket,
-  waits for `hello`, and subscribes. The market and the trading socket that connect together share one session request (it holds a ticket
-  for each endpoint); a reconnect always opens a session of its own.
+  waits for `hello`, and subscribes. Each socket asks for its own session; a reconnect always opens a session of its own.
 - **It notices a dead connection**: a `ping` every 20 seconds, and 60 seconds with nothing received end the socket and reconnect.
 - **It renews the session** (about 15 minutes long) with `reauthorize` three minutes before it ends, using a new session's ticket, without
   dropping the socket. A renewal that fails is not asked again at once: the socket ends with its session and the reconnect opens the next.
@@ -818,7 +925,7 @@ positions: replace what you hold with a snapshot, do not merge it (a large state
 snapshots: the next quote replaces the last. Each order and position event carries a `seq` that rises by one for each account and stream,
 so a `seq` that skips means you missed something: ask for new snapshots.
 
-`Event::Reconnecting { attempt, delay, reason, error }`: `error` is why the session could not be opened, when that is what failed (a failing token provider's own error is its `source`), and `attempt` counts from 1 since the last connection that stayed up, so attempt 1 is the first reconnect. Add `stream.control().resync(..)` to ask for new snapshots after a gap in `seq`. A reconnect is one session request (a 429 or 503 waits its `Retry-After` first). A session renewal that fails is reported as `Event::RenewalFailed { reason }` and not asked again: the socket ends with its session and the reconnect opens the next.
+`Event::Reconnecting { attempt, delay, reason, error }`: `error` is why the session could not be opened, when that is what failed (a failing token provider's own error is its `source`), and `attempt` counts from 1 since the last connection that stayed up, so attempt 1 is the first reconnect. Add `stream.control().resync(..)` to ask for new snapshots after a gap in `seq`. A reconnect is one session request (a 429 or 503 waits its `Retry-After` first). A session renewal that fails is reported as `Event::RenewalFailed { reason }` and not asked again, unless it was your token provider that failed (that is asked again after the back-off): the socket ends with its session and the reconnect opens the next.
 
 ### Close codes and refusals
 
@@ -826,7 +933,7 @@ so a `seq` that skips means you missed something: ask for new snapshots.
 |---|---|---|
 | `4403` | access removed (a revoked token, a lost scope) | stops with an error, no retry |
 | `4400` | protocol error | stops with an error, no retry |
-| `4410` | idle: nothing subscribed, or no ping answered | ends that endpoint for good |
+| `4410` | idle: nothing subscribed, or no ping answered | reconnects while you have a subscription there; otherwise ends that endpoint (a new subscribe opens it again, unless it was the last one and the stream has ended) |
 | `4409` | a newer connection of yours replaced this one | stops with an error (both endpoints, when one stream carries both), unless you ask to reconnect: two programs that share a token would otherwise replace each other for ever |
 | any other (`1006`, `4401`, `4408`, `4429`, `4500`, `4503`, `4509`...) | the connection ended | reconnects with the back-off, new session |
 
@@ -840,7 +947,9 @@ A subscription the server refuses (an `error` in answer to a subscribe) ends the
 accepted and no pending subscription. While another subscription is live, the refusal arrives as a message and the stream goes on. Either way the
 error says which subscription was refused.
 
-The stream ends with the reason as its last item: `StreamError::AccessRemoved` (`4403`), `Protocol` (`4400`), `Idle` (`4410`), and `Session` or `Handshake` for a refusal asking again cannot fix (a client error other than 408 and 429, 425 too for a session: a revoked token, a missing scope, no streamable account). `StreamError::Replaced` (`4409`) is not reconnected unless you set `reconnect_on_replaced(true)`. `StreamError::SubscriptionRefused { id, code, message }` ends it when the gateway refuses a subscribe and no other subscription is accepted or waiting; while another one is, the refusal is only a `Message::Error`.
+The stream ends with the reason as its last item: `StreamError::AccessRemoved` (`4403`), `Protocol` (`4400`), `Idle` (`4410` with nothing subscribed; with a subscription the stream reconnects instead), and `Session` or `Handshake` for a refusal asking again cannot fix (a client error other than 408 and 429, 425 too for a session: a revoked token, a missing scope, no streamable account). `StreamError::Replaced` (`4409`) is not reconnected unless you set `reconnect_on_replaced(true)`. `StreamError::SubscriptionRefused { id, code, message }` ends it when the gateway refuses a subscribe and no other subscription is accepted or waiting; while another one is, the refusal is only a `Message::Error`. Once the stream has ended, `subscribe` answers `StreamError::Closed`: build a new one.
+
+After `access.changed` takes an account away, the stream goes on with the accounts that are left, and after a reconnect it asks only for those. An account that comes back must be subscribed again.
 
 ### Slow readers
 
@@ -853,8 +962,8 @@ Events wait in a queue of 256 (`queue_capacity(..)`). When it is full the client
 
 ### Closing
 
-Close the stream when you are done: it closes the sockets with `1000`, ends every wait and releases its tasks or threads. Closing it twice
-is safe. A ticket or a token is never written to an error message, a message or a log.
+Close the stream when you are done: it closes the sockets, ends every wait and releases its tasks or threads. Closing it twice
+is safe. The SDK never writes a ticket or a token to an error message, a message or a log.
 
 `stream.close().await` stops the stream and waits for the socket to close; it can be called twice, and dropping the stream does the same without waiting. Neither leaves a task or a socket behind.
 
@@ -936,7 +1045,7 @@ A **snapshot** is the full state of the orders or the positions of one account, 
 |---|---|
 | `part`, `parts` | This chunk is `part` of `parts` (from 1). The state is whole when `part == parts`. |
 | `seq` | All the chunks of one state share the `seq` of the account and stream; the events that follow continue from it. |
-| `reason` | Why it was sent: `subscribe`, `resync`, ... (`SnapshotReason`). |
+| `reason` | Why it was sent: `subscribe`, `client_requested` after a `resync`, ... (`SnapshotReason`). |
 | `stream()` | `orders` or `positions`; `data` is typed to match (`SnapshotData::Orders`, `SnapshotData::Positions`). |
 
 A relay either forwards each chunk as it comes, or holds the chunks until the state is whole. Replace what you hold with a snapshot; do not merge it. A relay loop that holds them:
@@ -1035,6 +1144,8 @@ To test against the real API, use a TradersPost Paper account and a token made w
 - **Decimal amounts (quantities, prices) are strings**, so nothing is rounded on the way; see [Decimals](#decimals).
 - **Errors are `application/problem+json`** (RFC 9457) with a stable `code` (the `code` of `ApiError`): switch on it, never on
   the message.
+- **Do not log webhook URLs or stream tickets.** The object you ask for holds the real value, and what your program logs is up to
+  it. Anyone with a webhook URL can send signals to the strategy.
 - **The SDK never retries a call.** It sends each call once; the `retryable` and `outcome_unknown` flags of an error are advice for you to act
   on, spelled as the language does (see [Retries and idempotency](#retries-and-idempotency)).
 

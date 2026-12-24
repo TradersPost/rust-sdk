@@ -74,7 +74,8 @@ impl<'de> Deserialize<'de> for ExpirationType {
 
 impl Default for ExpirationType {
     fn default() -> ExpirationType {
-        Self::ZeroDte
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

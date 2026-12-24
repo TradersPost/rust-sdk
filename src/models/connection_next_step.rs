@@ -62,7 +62,8 @@ impl<'de> Deserialize<'de> for ConnectionNextStep {
 
 impl Default for ConnectionNextStep {
     fn default() -> ConnectionNextStep {
-        Self::Reconnect
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

@@ -32,7 +32,8 @@ pub enum Event {
         /// What ended the connection, with no credential in it.
         reason: String,
         /// Why the session could not be opened, when that is what failed: an [`Error::TokenProvider`] has the provider's own error as
-        /// its [`source`](std::error::Error::source). `None` for a socket that closed.
+        /// its [`source`](std::error::Error::source). After a handshake refused with HTTP 401 it is an authentication error. `None`
+        /// for a socket that closed.
         error: Option<Arc<Error>>,
     },
     /// The session could not be renewed. It is asked again only when the token provider failed; otherwise the socket ends with
@@ -53,7 +54,8 @@ pub enum StreamError {
     Protocol,
     /// A newer connection replaced this one (`4409`). It is not reconnected unless [`StreamBuilder::reconnect_on_replaced`] is set.
     Replaced,
-    /// The server closed an idle stream (`4410`): connect again when there is something to watch.
+    /// The server closed an idle stream (`4410`) that had nothing subscribed: build a new one when there is something to watch.
+    /// With a subscription the stream reconnects instead.
     Idle,
     /// A session could not be opened, and trying again would not help: the token is wrong or lacks the stream scope, or streaming is
     /// not enabled for the account.
@@ -120,6 +122,9 @@ impl fmt::Display for SubscriptionId {
     }
 }
 
+/// The longest duration a setting takes (a year): a longer one, `Duration::MAX` for "never", would overflow the clock.
+const LONGEST: Duration = Duration::from_secs(365 * 24 * 3600);
+
 /// Sets up a stream: see [`Client::stream`].
 pub struct StreamBuilder {
     client: Client,
@@ -170,27 +175,27 @@ impl StreamBuilder {
 
     /// How often a `ping` is sent (20 seconds by default).
     pub fn ping_interval(mut self, interval: Duration) -> Self {
-        self.settings.ping_interval = interval;
+        self.settings.ping_interval = interval.min(LONGEST);
         self
     }
 
     /// How long nothing may arrive before the connection is taken as dead (60 seconds by default).
     pub fn silence_timeout(mut self, timeout: Duration) -> Self {
-        self.settings.silence_timeout = timeout;
+        self.settings.silence_timeout = timeout.min(LONGEST);
         self
     }
 
     /// How long before the session ends it is renewed (3 minutes by default).
     pub fn renew_margin(mut self, margin: Duration) -> Self {
-        self.settings.renew_margin = margin;
+        self.settings.renew_margin = margin.min(LONGEST);
         self
     }
 
     /// The reconnect back-off: `base` doubling up to `max`, plus up to `base` of jitter (1 and 30 seconds by default). A reconnect
     /// never comes sooner than `base` or one second, whatever the server asks, so a `0` cannot make a tight loop.
     pub fn backoff(mut self, base: Duration, max: Duration) -> Self {
-        self.settings.backoff_base = base;
-        self.settings.backoff_max = max;
+        self.settings.backoff_base = base.min(LONGEST);
+        self.settings.backoff_max = max.min(LONGEST);
         self
     }
 
@@ -225,9 +230,13 @@ impl StreamBuilder {
     /// # Errors
     ///
     /// [`Error::Config`] when a subscription takes channels the endpoint does not carry (`quotes` on the market endpoint, `orders`
-    /// and `positions` on the trading endpoint), or when there is no Tokio runtime.
+    /// and `positions` on the trading endpoint), when `ping_interval` or `silence_timeout` is zero, or when there is no Tokio runtime.
     pub fn connect(self) -> Result<StreamHandle, Error> {
         let runtime = tokio::runtime::Handle::try_current().map_err(|_| Error::Config("a stream needs a Tokio runtime: call connect() inside one".to_owned()))?;
+        if self.settings.ping_interval.is_zero() || self.settings.silence_timeout.is_zero() {
+            return Err(Error::Config("ping_interval and silence_timeout must be longer than zero".to_owned()));
+        }
+
         let counter = Arc::new(AtomicU64::new(0));
         let mut subscriptions = Vec::new();
 
@@ -236,6 +245,7 @@ impl StreamBuilder {
                 return Err(Error::Config(format!("this subscription is not carried by the {} endpoint", self.endpoint.as_str())));
             }
 
+            subscription.check()?;
             subscriptions.push((next_id(&counter), subscription));
         }
 
@@ -357,7 +367,7 @@ impl StreamControl {
     ///
     /// # Errors
     ///
-    /// [`StreamError::Session`] with an [`Error::Config`] when the endpoint does not carry its channels, and [`StreamError::Closed`]
+    /// [`StreamError::Session`] with an [`Error::Config`] when the endpoint does not carry its channels or quotes name no symbol, and [`StreamError::Closed`]
     /// when the stream is over.
     pub async fn subscribe(&self, subscription: Subscription) -> Result<SubscriptionId, StreamError> {
         match subscription.endpoint() {
@@ -365,6 +375,8 @@ impl StreamControl {
             Ok(_) => return Err(StreamError::Session(Error::Config(format!("this subscription is not carried by the {} endpoint", self.endpoint.as_str())))),
             Err(error) => return Err(StreamError::Session(error)),
         }
+
+        subscription.check().map_err(StreamError::Session)?;
 
         let id = next_id(&self.counter);
         self.send(Command::Subscribe { id: id.clone(), subscription }).await?;
@@ -397,5 +409,25 @@ impl StreamControl {
     /// often while everything that watches it is hidden.
     pub async fn set_visible(&self, visible: bool) -> Result<(), StreamError> {
         self.send(Command::Visible(visible)).await
+    }
+}
+
+#[cfg(test)]
+mod empty_quotes_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_quotes_subscription_without_symbols_is_refused_at_once() {
+        let client = crate::Client::new("token").unwrap();
+        let none: [&str; 0] = [];
+
+        let refused = client.stream(Endpoint::Market).subscribe(Subscription::quotes(none)).connect().err().unwrap();
+        assert!(refused.to_string().contains("symbols"), "{refused}");
+
+        let sourced = client.stream(Endpoint::Market).subscribe(Subscription::quotes(none).sources(["massive"])).connect();
+        assert!(matches!(sourced, Err(Error::Config(_))), "sources do not stand in for symbols");
+
+        let handle = client.stream(Endpoint::Market).subscribe(Subscription::quotes(["AAPL"])).connect().unwrap();
+        assert!(matches!(handle.control().subscribe(Subscription::quotes(none)).await, Err(StreamError::Session(Error::Config(_)))));
     }
 }

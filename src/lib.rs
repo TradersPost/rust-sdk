@@ -5,6 +5,9 @@
 #![allow(rustdoc::bare_urls)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+#[cfg(not(any(feature = "native-tls", feature = "rustls")))]
+compile_error!("traderspost needs a TLS backend: keep the default feature `native-tls`, or turn on `rustls`");
+
 #[allow(unused_imports, dead_code, clippy::all)]
 mod apis;
 mod builder;
@@ -32,6 +35,7 @@ mod options;
 pub mod oauth;
 mod pager;
 mod response;
+mod secrets;
 #[cfg(feature = "streaming")]
 #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
 pub mod streaming;
@@ -40,7 +44,7 @@ mod transport;
 pub use builder::{ClientBuilder, DEFAULT_BASE_URL, DEFAULT_TIMEOUT};
 pub use client::*;
 pub use decimal::{Decimal, DecimalError};
-pub use error::{ApiError, Error, ErrorKind};
+pub use error::{AnswerBody, ApiError, Error, ErrorKind};
 pub use options::{CallOptions, ResponseInfo};
 pub use pager::Pager;
 /// The HTTP client of the crate, re-exported so that [`ClientBuilder::http_client`] takes the version this crate uses (a custom

@@ -101,7 +101,8 @@ impl<'de> Deserialize<'de> for DateRange {
 
 impl Default for DateRange {
     fn default() -> DateRange {
-        Self::Today
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

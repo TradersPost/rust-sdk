@@ -1,7 +1,7 @@
 //! Real-time quotes, orders and positions over WebSocket. Needs the `streaming` cargo feature.
 //!
 //! ```toml
-//! traderspost = { version = "0.2", features = ["streaming"] }
+//! traderspost = { version = "0.4", features = ["streaming"] }
 //! ```
 //!
 //! A stream is one socket on one of the two endpoints ([`Endpoint::Market`] for quotes, [`Endpoint::Trading`] for orders and
@@ -19,7 +19,7 @@
 //!   is one session request. A renewal that fails is not asked again, unless it was the token provider that failed: the socket ends with its session and the
 //!   reconnect opens the next.
 //! - **Stops** when the only subscription is refused ([`StreamError::SubscriptionRefused`]), when the session or the handshake is refused for a reason asking again cannot fix (a client error other than 408 and
-//!   429: a revoked token, a missing scope, no streamable account; a handshake 401 gets one retry with a fresh session), and on the close codes that say so: `4403` ([`StreamError::AccessRemoved`]), `4400` ([`StreamError::Protocol`]) and `4410`
+//!   429: a revoked token, a missing scope, no streamable account; a handshake 401 gets one retry with a fresh session), and on the close codes that say so: `4403` ([`StreamError::AccessRemoved`]), `4400` ([`StreamError::Protocol`]) and `4410` with nothing subscribed
 //!   ([`StreamError::Idle`]). `4409` ([`StreamError::Replaced`]: a newer connection took over) is not reconnected unless you ask
 //!   for it with [`StreamBuilder::reconnect_on_replaced`].
 //!
@@ -75,7 +75,7 @@
 //! the session's path (`https://proxy.example/tp` reaches `wss://proxy.example/tp/stream/market`), as the path of the base URL is the prefix of the REST paths. The ticket is sent
 //! to that host. The sockets use the TLS of the crate's feature (`native-tls`: the system's trust store, OpenSSL on Linux and so
 //! `SSL_CERT_FILE` and `SSL_CERT_DIR`; `rustls`: the platform's native roots, which honour the same variables on Linux), so a
-//! gateway behind your own certificate authority needs that CA in the system store or in `SSL_CERT_FILE`, with no code. For anything
+//! gateway behind your own certificate authority works with that CA in the system store or in `SSL_CERT_FILE`, with no code. For anything
 //! else (a pinned certificate, a SOCKS proxy) implement [`Connector`]. REST calls take their own roots with
 //! [`ClientBuilder::http_client`](crate::ClientBuilder::http_client) and `traderspost::reqwest::Client::builder().add_root_certificate(..)`.
 //!
@@ -89,7 +89,7 @@
 //! Every [`Message`] is `Serialize` and writes the JSON of the protocol, `type` included, so a relay that forwards what it reads
 //! to its own clients needs no conversion of its own. A snapshot comes in chunks: `parts` is how many there are, `part` which one
 //! this is (from 1), and all the chunks of one state share the `seq` of the account and stream, so a relay either forwards each
-//! chunk as it comes or holds them until `part == parts`; `reason` says why the state was sent (`subscribe`, `resync`, ...), and the
+//! chunk as it comes or holds them until `part == parts`; `reason` says why the state was sent (`subscribe`, `client_requested` after a `resync`, ...), and the
 //! events that follow continue from `seq`.
 //!
 //! ```no_run

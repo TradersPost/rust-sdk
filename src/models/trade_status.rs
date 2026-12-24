@@ -113,7 +113,8 @@ impl<'de> Deserialize<'de> for TradeStatus {
 
 impl Default for TradeStatus {
     fn default() -> TradeStatus {
-        Self::New
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

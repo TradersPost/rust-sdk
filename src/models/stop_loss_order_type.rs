@@ -62,7 +62,8 @@ impl<'de> Deserialize<'de> for StopLossOrderType {
 
 impl Default for StopLossOrderType {
     fn default() -> StopLossOrderType {
-        Self::Stop
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

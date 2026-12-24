@@ -65,7 +65,8 @@ impl<'de> Deserialize<'de> for QuoteStatus {
 
 impl Default for QuoteStatus {
     fn default() -> QuoteStatus {
-        Self::Delayed
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

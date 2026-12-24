@@ -131,11 +131,13 @@ impl<'a> Brokers<'a> {
 
     /// Like [`get`](Self::get), with the status, the request id and the headers of the answer.
     pub async fn get_with_meta(&self, id: &str) -> Result<Response<models::Broker>, Error> {
+        transport::path_id("id", id)?;
         transport::call(apis::brokers::get_broker(self.configuration, id)).await
     }
 
     /// Like [`get_with_meta`](Self::get_with_meta), with the options of this call: its deadline, headers and a callback for the answer.
     pub async fn get_with_options(&self, id: &str, options: CallOptions) -> Result<Response<models::Broker>, Error> {
+        transport::path_id("id", id)?;
         transport::call_with(apis::brokers::get_broker(self.configuration, id), &options).await
     }
 
@@ -192,6 +194,7 @@ impl BrokersGetCapabilitiesRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::BrokerCapabilities>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::brokers::get_broker_capabilities(&self.configuration, &self.id, self.asset_class.clone()), &self.options).await
     }
 }
@@ -434,6 +437,7 @@ impl ConnectionAccountsDeleteRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsDeleteOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::delete_connection_account(&self.configuration, &self.id, self.mode.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -487,6 +491,7 @@ impl ConnectionAccountsPreviewDeleteRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsDeleteOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::delete_connection_account(&self.configuration, &self.id, self.mode.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -642,6 +647,7 @@ impl ConnectionAccountsDisableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsDisableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::disable_connection_account(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -695,6 +701,7 @@ impl ConnectionAccountsPreviewDisableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsDisableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::disable_connection_account(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -850,6 +857,7 @@ impl ConnectionAccountsEnableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsEnableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::enable_connection_account(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -903,6 +911,7 @@ impl ConnectionAccountsPreviewEnableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsEnableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::enable_connection_account(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -1045,6 +1054,7 @@ impl ConnectionAccountsGetRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccount>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::get_connection_account(&self.configuration, &self.id, self.mode.clone()), &self.options).await
     }
 }
@@ -1091,6 +1101,7 @@ impl ConnectionAccountsGetBrokerAccountRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::BrokerAccount>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::get_connection_account_broker_account(&self.configuration, &self.id, self.mode.clone()), &self.options).await
     }
 }
@@ -1247,6 +1258,7 @@ impl ConnectionAccountsLockRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsLockOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::lock_connection_account(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -1300,6 +1312,7 @@ impl ConnectionAccountsPreviewLockRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsLockOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::lock_connection_account(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -1449,6 +1462,7 @@ impl ConnectionAccountsResetRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsResetOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::reset_connection_account(&self.configuration, &self.id, self.body.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -1496,6 +1510,7 @@ impl ConnectionAccountsPreviewResetRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsResetOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::reset_connection_account(&self.configuration, &self.id, self.body.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -1550,6 +1565,7 @@ impl ConnectionAccountsVerifyRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionVerification>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connection_accounts::verify_connection_account(&self.configuration, &self.id, self.mode.clone(), self.probe.clone()), &self.options).await
     }
 }
@@ -1638,11 +1654,13 @@ impl<'a> Connections<'a> {
 
     /// Like [`get`](Self::get), with the status, the request id and the headers of the answer.
     pub async fn get_with_meta(&self, id: &str) -> Result<Response<models::Connection>, Error> {
+        transport::path_id("id", id)?;
         transport::call(apis::connections::get_connection(self.configuration, id)).await
     }
 
     /// Like [`get_with_meta`](Self::get_with_meta), with the options of this call: its deadline, headers and a callback for the answer.
     pub async fn get_with_options(&self, id: &str, options: CallOptions) -> Result<Response<models::Connection>, Error> {
+        transport::path_id("id", id)?;
         transport::call_with(apis::connections::get_connection(self.configuration, id), &options).await
     }
 
@@ -1815,6 +1833,7 @@ impl ConnectionsDeleteRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionsDeleteOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connections::delete_connection(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -1860,6 +1879,7 @@ impl ConnectionsPreviewDeleteRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionsDeleteOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connections::delete_connection(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -2007,6 +2027,7 @@ impl ConnectionsDisableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionsDisableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connections::disable_connection(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -2052,6 +2073,7 @@ impl ConnectionsPreviewDisableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionsDisableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connections::disable_connection(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -2199,6 +2221,7 @@ impl ConnectionsEnableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionsEnableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connections::enable_connection(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -2244,6 +2267,7 @@ impl ConnectionsPreviewEnableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionsEnableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connections::enable_connection(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -2488,6 +2512,7 @@ impl ConnectionsLockRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionsLockOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connections::lock_connection(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -2541,6 +2566,7 @@ impl ConnectionsPreviewLockRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionsLockOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::connections::lock_connection(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -2711,6 +2737,7 @@ impl OptionsListExpirationsRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::OptionExpirations>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::options::list_connection_account_option_expirations(&self.configuration, &self.id, &self.symbol, self.expiration_type.clone(), self.mode.clone()), &self.options).await
     }
 }
@@ -2785,6 +2812,7 @@ impl OptionsListStrikesRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::OptionStrikes>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::options::list_connection_account_option_strikes(&self.configuration, &self.id, &self.symbol, &self.expiration_date, self.option_type.clone(), self.strike_count.clone(), self.expiration_type.clone(), self.mode.clone()), &self.options).await
     }
 }
@@ -2904,6 +2932,8 @@ impl OrdersCancelRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsOrdersCancelOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
+        transport::path_id("order_id", &self.order_id)?;
         transport::call_with(apis::orders::cancel_connection_account_order(&self.configuration, &self.id, &self.order_id, self.mode.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -2959,6 +2989,8 @@ impl OrdersPreviewCancelRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsOrdersCancelOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
+        transport::path_id("order_id", &self.order_id)?;
         transport::call_with(apis::orders::cancel_connection_account_order(&self.configuration, &self.id, &self.order_id, self.mode.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3038,6 +3070,7 @@ impl OrdersCancelAllRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsOrdersCancelAllOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::orders::cancel_all_connection_account_orders(&self.configuration, &self.id, self.mode.clone(), self.symbols.as_deref(), self.asset_classes.as_deref(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3111,6 +3144,7 @@ impl OrdersPreviewCancelAllRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsOrdersCancelAllOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::orders::cancel_all_connection_account_orders(&self.configuration, &self.id, self.mode.clone(), self.symbols.as_deref(), self.asset_classes.as_deref(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3164,6 +3198,7 @@ impl OrdersCreateRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsOrdersCreateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::orders::create_connection_account_order(&self.configuration, &self.id, self.body.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3211,6 +3246,7 @@ impl OrdersPreviewCreateRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsOrdersCreateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::orders::create_connection_account_order(&self.configuration, &self.id, self.body.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3259,6 +3295,8 @@ impl OrdersGetRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::Order>, Error> {
+        transport::path_id("id", &self.id)?;
+        transport::path_id("order_id", &self.order_id)?;
         transport::call_with(apis::orders::get_connection_account_order(&self.configuration, &self.id, &self.order_id, self.mode.clone()), &self.options).await
     }
 }
@@ -3362,6 +3400,7 @@ impl OrdersListRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::OrderList>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::orders::list_connection_account_orders(&self.configuration, &self.id, self.mode.clone(), self.status.clone(), self.symbols.as_deref(), self.asset_classes.as_deref(), self.limit.clone(), self.cursor.as_deref()), &self.options).await
     }
 }
@@ -3423,6 +3462,8 @@ impl OrdersModifyRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsOrdersModifyOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
+        transport::path_id("order_id", &self.order_id)?;
         transport::call_with(apis::orders::modify_connection_account_order(&self.configuration, &self.id, &self.order_id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -3478,6 +3519,8 @@ impl OrdersPreviewModifyRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsOrdersModifyOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
+        transport::path_id("order_id", &self.order_id)?;
         transport::call_with(apis::orders::modify_connection_account_order(&self.configuration, &self.id, &self.order_id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -3585,6 +3628,8 @@ impl PositionsCloseRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsPositionsCloseOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
+        transport::path_id("symbol", &self.symbol)?;
         transport::call_with(apis::positions::close_connection_account_position(&self.configuration, &self.id, &self.symbol, self.mode.clone(), self.asset_class.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3648,6 +3693,8 @@ impl PositionsPreviewCloseRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsPositionsCloseOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
+        transport::path_id("symbol", &self.symbol)?;
         transport::call_with(apis::positions::close_connection_account_position(&self.configuration, &self.id, &self.symbol, self.mode.clone(), self.asset_class.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3727,6 +3774,7 @@ impl PositionsCloseAllRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsPositionsCloseAllOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::positions::close_all_connection_account_positions(&self.configuration, &self.id, self.mode.clone(), self.symbols.as_deref(), self.asset_classes.as_deref(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3800,6 +3848,7 @@ impl PositionsPreviewCloseAllRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::ConnectionAccountsPositionsCloseAllOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::positions::close_all_connection_account_positions(&self.configuration, &self.id, self.mode.clone(), self.symbols.as_deref(), self.asset_classes.as_deref(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -3856,6 +3905,8 @@ impl PositionsGetRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::Position>, Error> {
+        transport::path_id("id", &self.id)?;
+        transport::path_id("symbol", &self.symbol)?;
         transport::call_with(apis::positions::get_connection_account_position(&self.configuration, &self.id, &self.symbol, self.mode.clone(), self.asset_class.clone()), &self.options).await
     }
 }
@@ -3959,6 +4010,7 @@ impl PositionsListRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::PositionList>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::positions::list_connection_account_positions(&self.configuration, &self.id, self.mode.clone(), self.symbols.as_deref(), self.asset_classes.as_deref(), self.quote_currency.clone(), self.limit.clone(), self.cursor.as_deref()), &self.options).await
     }
 }
@@ -4033,6 +4085,7 @@ impl QuotesGetRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::Quote>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::quotes::get_connection_account_quote(&self.configuration, &self.id, &self.symbol, self.asset_class.clone(), self.mode.clone()), &self.options).await
     }
 }
@@ -4089,6 +4142,7 @@ impl QuotesListRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::QuoteList>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::quotes::list_connection_account_quotes(&self.configuration, &self.id, &self.symbols, self.asset_class.clone(), self.mode.clone()), &self.options).await
     }
 }
@@ -4122,11 +4176,13 @@ impl<'a> Signals<'a> {
 
     /// Like [`get`](Self::get), with the status, the request id and the headers of the answer.
     pub async fn get_with_meta(&self, id: &str) -> Result<Response<models::Signal>, Error> {
+        transport::path_id("id", id)?;
         transport::call(apis::signals::get_signal(self.configuration, id)).await
     }
 
     /// Like [`get_with_meta`](Self::get_with_meta), with the options of this call: its deadline, headers and a callback for the answer.
     pub async fn get_with_options(&self, id: &str, options: CallOptions) -> Result<Response<models::Signal>, Error> {
+        transport::path_id("id", id)?;
         transport::call_with(apis::signals::get_signal(self.configuration, id), &options).await
     }
 
@@ -4465,11 +4521,13 @@ impl<'a> Strategies<'a> {
 
     /// Like [`get`](Self::get), with the status, the request id and the headers of the answer.
     pub async fn get_with_meta(&self, id: &str) -> Result<Response<models::Strategy>, Error> {
+        transport::path_id("id", id)?;
         transport::call(apis::strategies::get_strategy(self.configuration, id)).await
     }
 
     /// Like [`get_with_meta`](Self::get_with_meta), with the options of this call: its deadline, headers and a callback for the answer.
     pub async fn get_with_options(&self, id: &str, options: CallOptions) -> Result<Response<models::Strategy>, Error> {
+        transport::path_id("id", id)?;
         transport::call_with(apis::strategies::get_strategy(self.configuration, id), &options).await
     }
 
@@ -4480,11 +4538,13 @@ impl<'a> Strategies<'a> {
 
     /// Like [`get_webhook`](Self::get_webhook), with the status, the request id and the headers of the answer.
     pub async fn get_webhook_with_meta(&self, id: &str) -> Result<Response<models::WebhookUrl>, Error> {
+        transport::path_id("id", id)?;
         transport::call(apis::strategies::get_strategy_webhook(self.configuration, id)).await
     }
 
     /// Like [`get_webhook_with_meta`](Self::get_webhook_with_meta), with the options of this call: its deadline, headers and a callback for the answer.
     pub async fn get_webhook_with_options(&self, id: &str, options: CallOptions) -> Result<Response<models::WebhookUrl>, Error> {
+        transport::path_id("id", id)?;
         transport::call_with(apis::strategies::get_strategy_webhook(self.configuration, id), &options).await
     }
 
@@ -4672,6 +4732,7 @@ impl StrategiesDeleteRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesDeleteOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::delete_strategy(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -4717,6 +4778,7 @@ impl StrategiesPreviewDeleteRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesDeleteOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::delete_strategy(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -4770,6 +4832,7 @@ impl StrategiesDeleteAccessManyRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesAccessDeleteManyOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::delete_strategy_accesses(&self.configuration, &self.id, self.body.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -4817,6 +4880,7 @@ impl StrategiesPreviewDeleteAccessManyRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesAccessDeleteManyOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::delete_strategy_accesses(&self.configuration, &self.id, self.body.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -4964,6 +5028,7 @@ impl StrategiesDisableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesDisableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::disable_strategy(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -5009,6 +5074,7 @@ impl StrategiesPreviewDisableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesDisableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::disable_strategy(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -5156,6 +5222,7 @@ impl StrategiesEnableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesEnableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::enable_strategy(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -5201,6 +5268,7 @@ impl StrategiesPreviewEnableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesEnableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::enable_strategy(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -5350,6 +5418,7 @@ impl StrategiesGrantAccessRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesAccessGrantOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::grant_strategy_access(&self.configuration, &self.id, self.body.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -5397,6 +5466,7 @@ impl StrategiesPreviewGrantAccessRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesAccessGrantOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::grant_strategy_access(&self.configuration, &self.id, self.body.clone(), self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -5609,6 +5679,7 @@ impl StrategiesListAccessRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategyAccessList>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::list_strategy_access(&self.configuration, &self.id, self.limit.clone(), self.cursor.as_deref()), &self.options).await
     }
 }
@@ -5660,6 +5731,7 @@ impl StrategiesRotateWebhookRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesWebhookRotateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::rotate_strategy_webhook(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -5705,6 +5777,7 @@ impl StrategiesPreviewRotateWebhookRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesWebhookRotateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::rotate_strategy_webhook(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -5764,6 +5837,7 @@ impl StrategiesUpdateRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesUpdateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::update_strategy(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -5817,6 +5891,7 @@ impl StrategiesPreviewUpdateRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::StrategiesUpdateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::strategies::update_strategy(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -5972,11 +6047,13 @@ impl<'a> Subscriptions<'a> {
 
     /// Like [`get`](Self::get), with the status, the request id and the headers of the answer.
     pub async fn get_with_meta(&self, id: &str) -> Result<Response<models::Subscription>, Error> {
+        transport::path_id("id", id)?;
         transport::call(apis::subscriptions::get_subscription(self.configuration, id)).await
     }
 
     /// Like [`get_with_meta`](Self::get_with_meta), with the options of this call: its deadline, headers and a callback for the answer.
     pub async fn get_with_options(&self, id: &str, options: CallOptions) -> Result<Response<models::Subscription>, Error> {
+        transport::path_id("id", id)?;
         transport::call_with(apis::subscriptions::get_subscription(self.configuration, id), &options).await
     }
 
@@ -6038,6 +6115,7 @@ impl SubscriptionsCheckLiveReadinessRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::LiveReadiness>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::check_subscription_live_readiness(&self.configuration, &self.id, Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -6229,6 +6307,7 @@ impl SubscriptionsDeleteRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::SubscriptionsDeleteOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::delete_subscription(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -6274,6 +6353,7 @@ impl SubscriptionsPreviewDeleteRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::SubscriptionsDeleteOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::delete_subscription(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -6421,6 +6501,7 @@ impl SubscriptionsDisableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::SubscriptionsDisableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::disable_subscription(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -6466,6 +6547,7 @@ impl SubscriptionsPreviewDisableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::SubscriptionsDisableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::disable_subscription(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -6613,6 +6695,7 @@ impl SubscriptionsEnableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::SubscriptionsEnableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::enable_subscription(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -6658,6 +6741,7 @@ impl SubscriptionsPreviewEnableRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::SubscriptionsEnableOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::enable_subscription(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -6966,6 +7050,7 @@ impl SubscriptionsUpdateRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::SubscriptionsUpdateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::update_subscription(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -7019,6 +7104,7 @@ impl SubscriptionsPreviewUpdateRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::SubscriptionsUpdateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::subscriptions::update_subscription(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -7037,11 +7123,13 @@ impl<'a> Tickers<'a> {
 
     /// Like [`get`](Self::get), with the status, the request id and the headers of the answer.
     pub async fn get_with_meta(&self, id: &str) -> Result<Response<models::Ticker>, Error> {
+        transport::path_id("id", id)?;
         transport::call(apis::tickers::get_ticker(self.configuration, id)).await
     }
 
     /// Like [`get_with_meta`](Self::get_with_meta), with the options of this call: its deadline, headers and a callback for the answer.
     pub async fn get_with_options(&self, id: &str, options: CallOptions) -> Result<Response<models::Ticker>, Error> {
+        transport::path_id("id", id)?;
         transport::call_with(apis::tickers::get_ticker(self.configuration, id), &options).await
     }
 
@@ -7188,11 +7276,13 @@ impl<'a> Trades<'a> {
 
     /// Like [`get`](Self::get), with the status, the request id and the headers of the answer.
     pub async fn get_with_meta(&self, id: &str) -> Result<Response<models::Trade>, Error> {
+        transport::path_id("id", id)?;
         transport::call(apis::trades::get_trade(self.configuration, id)).await
     }
 
     /// Like [`get_with_meta`](Self::get_with_meta), with the options of this call: its deadline, headers and a callback for the answer.
     pub async fn get_with_options(&self, id: &str, options: CallOptions) -> Result<Response<models::Trade>, Error> {
+        transport::path_id("id", id)?;
         transport::call_with(apis::trades::get_trade(self.configuration, id), &options).await
     }
 
@@ -7299,6 +7389,7 @@ impl TradesApproveRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesApproveOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::approve_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7344,6 +7435,7 @@ impl TradesPreviewApproveRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesApproveOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::approve_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7564,6 +7656,7 @@ impl TradesMarkReadRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesMarkReadOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::mark_trade_read(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7609,6 +7702,7 @@ impl TradesPreviewMarkReadRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesMarkReadOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::mark_trade_read(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7660,6 +7754,7 @@ impl TradesRejectRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesRejectOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::reject_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7705,6 +7800,7 @@ impl TradesPreviewRejectRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesRejectOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::reject_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7756,6 +7852,7 @@ impl TradesRetryRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesRetryOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::retry_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7801,6 +7898,7 @@ impl TradesPreviewRetryRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesRetryOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::retry_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7852,6 +7950,7 @@ impl TradesUnqueueRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesUnqueueOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::unqueue_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7897,6 +7996,7 @@ impl TradesPreviewUnqueueRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesUnqueueOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::unqueue_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone()), &self.options).await
     }
 }
@@ -7956,6 +8056,7 @@ impl TradesUpdateRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesUpdateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::update_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }
@@ -8009,6 +8110,7 @@ impl TradesPreviewUpdateRequest {
     }
 
     async fn fetch(&self) -> Result<Response<models::TradesUpdateOutcome>, Error> {
+        transport::path_id("id", &self.id)?;
         transport::call_with(apis::trades::update_trade(&self.configuration, &self.id, self.idempotency_key.as_deref(), self.dry_run.clone(), Some(self.body.clone().unwrap_or_default())), &self.options).await
     }
 }

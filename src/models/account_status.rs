@@ -77,7 +77,8 @@ impl<'de> Deserialize<'de> for AccountStatus {
 
 impl Default for AccountStatus {
     fn default() -> AccountStatus {
-        Self::Complimentary
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

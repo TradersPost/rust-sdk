@@ -65,15 +65,12 @@ pub struct ApiError {
     pub idempotency_key_kept: bool,
     #[doc(hidden)]
     pub(crate) declared_outcome_unknown: bool,
-    /// The body itself says `outcome_unknown: true`.
-    pub(crate) says_outcome_unknown: bool,
     /// An advisory hint, never an instruction: true only where repeating the same call (with the same idempotency key for a write)
     /// is safe. The SDK itself never retries; see [`Error::retryable`].
     pub retryable: bool,
-    /// True for a write that may have been applied, with no definitive answer (a 408, a bare 502, 503 or 504, a 5xx the API says is
-    /// unknown, and any answer whose body says `outcome_unknown: true`). Read the state, or repeat the call with the same
+    /// True for a write that may have been applied, with no definitive answer (a 408, a bare 502, 503 or 504, any 5xx of an order or position write, a 5xx whose compressed body cannot be read, and any answer whose body says `outcome_unknown: true` or that carries `Idempotency-Key-Kept: true`). Read the state, or repeat the call with the same
     /// idempotency key; never with a new one. Never true together with `retryable`, never for a read or a preview. A write
-    /// answered 409 `idempotency_in_progress` (its key is in progress or kept) is unknown too.
+    /// answered 409 `idempotency_in_progress` (its key is in progress or kept), or a 409 whose code cannot be read, is unknown too.
     pub outcome_unknown: bool,
     /// All the headers of the answer.
     pub headers: HeaderMap,
@@ -126,8 +123,8 @@ impl ApiError {
 
         let kept = headers.get("idempotency-key-kept").and_then(|value| value.to_str().ok()).is_some_and(|value| value.eq_ignore_ascii_case("true"));
         // What the API itself says about a failed call; the SDK's `outcome_unknown` is computed from it (see `transport::advise`).
-        let says_outcome_unknown = value.get("outcome_unknown").and_then(serde_json::Value::as_bool).unwrap_or(false);
-        let declared_outcome_unknown = says_outcome_unknown || code == "outcome_unknown" || (kept && status >= 500);
+        let says_unknown = value.get("outcome_unknown").and_then(serde_json::Value::as_bool).unwrap_or(false);
+        let declared_outcome_unknown = says_unknown || code == "outcome_unknown" || kept;
 
         ApiError {
             status,
@@ -137,7 +134,6 @@ impl ApiError {
             retry_after,
             outcome_unknown: false,
             declared_outcome_unknown,
-            says_outcome_unknown,
             idempotency_key_kept: kept,
             retryable: false,
             problem: problem.map(Box::new),
@@ -203,6 +199,24 @@ pub(crate) fn parse_retry_after(value: &str) -> Option<Duration> {
     Some(moment.duration_since(std::time::SystemTime::now()).unwrap_or(Duration::ZERO).min(Duration::from_secs_f64(MAX_WAIT_SECONDS)))
 }
 
+/// The body of a success answer an error keeps. Its `Debug` leaves the text out, so that printing an error does not print the answer.
+#[derive(Clone)]
+pub struct AnswerBody(pub(crate) Box<str>);
+
+impl std::ops::Deref for AnswerBody {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for AnswerBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "<{} bytes>", self.0.len())
+    }
+}
+
 /// What can go wrong with a call. Match on it, or use the helpers ([`Error::kind`], [`Error::status`], [`Error::code`],
 /// [`Error::is_not_found`], ...).
 #[derive(Debug)]
@@ -235,6 +249,13 @@ pub enum Error {
         idempotency_key: Option<String>,
         /// The cause.
         source: Option<Box<dyn std::error::Error + Send + Sync>>,
+        /// The `X-Request-Id` of the answer: quote it when contacting support.
+        request_id: Option<String>,
+        /// The headers of the answer, when there was one.
+        headers: Option<Box<HeaderMap>>,
+        /// The body of the answer, as it came. `None` for an operation whose answer holds a secret (a webhook address, a stream
+        /// ticket): no error keeps it, nor a `source` that would quote it.
+        body: Option<AnswerBody>,
     },
     /// The client is not set up right: no token, an unusable base URL.
     Config(String),
@@ -276,7 +297,10 @@ impl Error {
 
     /// The request id to quote to support, when the API answered.
     pub fn request_id(&self) -> Option<&str> {
-        self.api().and_then(|error| error.request_id.as_deref())
+        match self {
+            Error::Decode { request_id, .. } => request_id.as_deref(),
+            _ => self.api().and_then(|error| error.request_id.as_deref()),
+        }
     }
 
     /// How long the API asks to wait (`Retry-After`), when it did.
@@ -307,12 +331,19 @@ impl Error {
 
     /// All the headers of the answer, when the API answered (`Retry-After`, `RateLimit-*`, `Idempotency-Key-Kept`, ...).
     pub fn headers(&self) -> Option<&HeaderMap> {
-        self.api().map(|error| &error.headers)
+        match self {
+            Error::Decode { headers, .. } => headers.as_deref(),
+            _ => self.api().map(|error| &error.headers),
+        }
     }
 
-    /// The body of the answer as text, as it came, when the API answered.
+    /// The body of the answer as text, as it came, when the API answered. `None` for a success answer that could not be read and
+    /// holds a secret.
     pub fn body(&self) -> Option<&str> {
-        self.api().map(|error| error.body.as_str())
+        match self {
+            Error::Decode { body, .. } => body.as_deref(),
+            _ => self.api().map(|error| error.body.as_str()),
+        }
     }
 
     /// The `Idempotency-Key` a write was sent with (yours or the SDK's), for an answer or a connection failure: repeat the call with
@@ -343,10 +374,10 @@ impl Error {
     /// True only for a **write** that may have been applied, with no definitive answer: a timeout, a lost connection or a stalled
     /// body after the request was sent, a success answer that cannot be read, a 408, a bare 502, 503 or 504 (a 503 without `Retry-After`, or one the API says is unknown or
     /// kept the key). A plain 500, or any other 5xx, of a write that is not an order or a position write is not: it is a refusal. It is
-    /// true on any status when the answer says `outcome_unknown: true`. Otherwise never for a 4xx but 408; never for a read, a
+    /// true on any status when the answer says `outcome_unknown: true` or carries `Idempotency-Key-Kept: true`. Otherwise never for a 4xx but 408; never for a read, a
     /// preview (dry run) or a failure before the request was sent, and never together with [`Error::retryable`].
-    /// For an order write (place, modify, cancel) or a position close, any 5xx and a 408 always count.
-    /// A write answered 409 `idempotency_in_progress` (its key is in progress or kept) is unknown too: that answer does not say
+    /// For an order write (place, modify, cancel) or a position close, any 5xx and a 408 always count. For any write, so does a 5xx whose compressed body cannot be read.
+    /// A write answered 409 `idempotency_in_progress` (its key is in progress or kept), or a 409 whose code cannot be read, is unknown too: that answer does not say
     /// whether the first call was applied.
     ///
     /// When `outcome_unknown` is true the call may have been applied: read the state, or repeat it with the same idempotency key
@@ -443,7 +474,29 @@ impl Error {
             source: None,
             outcome_unknown: false,
             idempotency_key: None,
+            request_id: None,
+            headers: None,
+            body: None,
         }
+    }
+
+    /// The same error with what the success answer that could not be read says of itself. `answer_body` is `None` for an answer that
+    /// holds a secret: then nothing of it stays on the error, the parser's cause included.
+    pub(crate) fn answered(mut self, answer: &HeaderMap, answer_body: Option<&[u8]>) -> Error {
+        if let Error::Decode { message, source, request_id, headers, body, .. } = &mut self {
+            *request_id = answer.get("x-request-id").and_then(|value| value.to_str().ok()).map(str::to_owned);
+            *headers = Some(Box::new(answer.clone()));
+
+            match answer_body {
+                Some(answer_body) => *body = Some(AnswerBody(String::from_utf8_lossy(answer_body).into())),
+                None => {
+                    *source = None;
+                    message.push_str("; the body is left out, as it holds a secret");
+                }
+            }
+        }
+
+        self
     }
 
     /// The same error for a write sent with `key`: a success answer that cannot be read says the API may have done it.
@@ -524,6 +577,10 @@ impl From<ApiError> for Error {
 impl<T> From<apis::Error<T>> for Error {
     fn from(error: apis::Error<T>) -> Self {
         match error {
+            // A request that cannot be built was never sent: an argument of it is not usable, such as a key with a line break.
+            apis::Error::Reqwest(error) | apis::Error::ReqwestMiddleware(reqwest_middleware::Error::Reqwest(error)) if error.is_builder() => {
+                Error::InvalidArgument(format!("the request cannot be built: {}", with_causes(&error.without_url())))
+            }
             apis::Error::Reqwest(error) => Error::from_transport(error, crate::transport::Advice { retryable: false, outcome_unknown: false }, None),
             apis::Error::ReqwestMiddleware(reqwest_middleware::Error::Reqwest(error)) => Error::from_transport(error, crate::transport::Advice { retryable: false, outcome_unknown: false }, None),
             apis::Error::ReqwestMiddleware(reqwest_middleware::Error::Middleware(error)) => match error.downcast::<Error>() {
@@ -540,8 +597,12 @@ impl<T> From<apis::Error<T>> for Error {
             apis::Error::Serde(error) => Error::Decode {
                 outcome_unknown: false,
                 idempotency_key: None,
-                message: error.to_string(),
+                // A parser's text quotes the values it read, so the message says only where it stopped; `source` has the rest.
+                message: format!("the JSON is not what the operation answers (line {}, column {})", error.line(), error.column()),
                 source: Some(Box::new(error)),
+                request_id: None,
+                headers: None,
+                body: None,
             },
             apis::Error::Io(error) => Error::Transport {
                 message: error.to_string(),
@@ -556,6 +617,9 @@ impl<T> From<apis::Error<T>> for Error {
                 idempotency_key: None,
                 message: format!("the answer ({}) could not be read as what the operation answers", response.status),
                 source: None,
+                request_id: None,
+                headers: None,
+                body: None,
             },
             apis::Error::ResponseError(response) => Error::Api(Box::new(ApiError::from_parts(response.status.as_u16(), HeaderMap::new(), response.content.as_bytes()))),
         }

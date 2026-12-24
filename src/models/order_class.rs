@@ -65,7 +65,8 @@ impl<'de> Deserialize<'de> for OrderClass {
 
 impl Default for OrderClass {
     fn default() -> OrderClass {
-        Self::Simple
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

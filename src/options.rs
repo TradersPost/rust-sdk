@@ -9,7 +9,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use crate::Error;
 
 /// The headers the SDK owns: a call cannot set them with [`CallOptions::header`].
-const OWNED_HEADERS: [&str; 5] = ["authorization", "content-type", "accept", "user-agent", "idempotency-key"];
+const OWNED_HEADERS: [&str; 6] = ["authorization", "content-type", "accept", "user-agent", "idempotency-key", "host"];
 
 /// What came back for a call: given to [`CallOptions::on_response`] for the final answer, a success or an error answer.
 #[derive(Clone, Debug)]
@@ -71,7 +71,7 @@ impl CallOptions {
         self
     }
 
-    /// Adds a request header (a trace id, for instance). It never replaces `Authorization`, `Content-Type`, `Accept`, `User-Agent` (add to it with
+    /// Adds a request header (a trace id, for instance). It never replaces `Authorization`, `Content-Type`, `Accept`, `Host`, `User-Agent` (add to it with
     /// [`ClientBuilder::user_agent_suffix`](crate::ClientBuilder::user_agent_suffix)) or `Idempotency-Key` (use [`CallOptions::idempotency_key`]): naming one, or a name or value that is not valid, fails the call with
     /// [`Error::InvalidArgument`] before anything is sent.
     pub fn header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
@@ -146,5 +146,17 @@ impl fmt::Debug for CallOptions {
             .field("headers", &self.headers.iter().map(|(name, _)| name).collect::<Vec<_>>())
             .field("on_response", &self.on_response.is_some())
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod owned_header_tests {
+    use super::*;
+
+    #[test]
+    fn a_call_cannot_name_the_host() {
+        let error = CallOptions::new().header("Host", "elsewhere.example").header_map().unwrap_err();
+
+        assert!(error.to_string().contains("host"), "{error}");
     }
 }
