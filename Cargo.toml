@@ -1,6 +1,6 @@
 [package]
 name = "traderspost"
-version = "0.4.0"
+version = "0.5.0"
 authors = ["support@traderspost.io"]
 description = "The TradersPost API client for Rust."
 license = "Apache-2.0"
@@ -14,35 +14,41 @@ resolver = "3"
 exclude = ["/contract", "/contract-tests", "/examples", "/.github"]
 
 [dependencies]
-serde = { version = "^1.0", features = ["derive"] }
-serde_json = "^1.0"
+serde = { version = "^1.0.106", features = ["derive"] }
+serde_json = "^1.0.25"
 url = "^2.5"
 uuid = { version = "^1.8", features = ["serde", "v4"] }
-percent-encoding = "^2.3"
-reqwest = { version = "^0.13", default-features = false, features = ["json", "multipart", "query", "form"] }
+percent-encoding = "^2.3.1"
+reqwest = { version = "^0.13.1", default-features = false, features = ["json", "multipart", "query", "form"] }
 reqwest-middleware = { version = "^0.5", features = ["json", "multipart", "query", "form"] }
-async-trait = "^0.1"
-http = "^1"
+async-trait = "^0.1.51"
+http = "^1.1"
 httpdate = "^1"
-tokio = { version = "^1", default-features = false, features = ["time", "rt"] }
-bytes = "^1"
+tokio = { version = "^1.28.1", default-features = false, features = ["time", "rt"] }
+bytes = "^1.9"
 sha2 = "^0.10"
 getrandom = "^0.3"
+tower = { version = "^0.5.2", default-features = false }
 futures-util = { version = "^0.3", default-features = false, features = ["std"] }
 tokio-tungstenite = { version = "0.30", optional = true, default-features = false, features = ["connect"] }
-native-tls = { version = "^0.2", optional = true }
+native-tls = { version = "^0.2.11", optional = true }
+rustls-pki-types = { version = "^1.11", optional = true, features = ["std"] }
+rustls = { version = "^0.23.27", optional = true, default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-native-certs = { version = "^0.8", optional = true }
 
 [features]
 default = ["native-tls"]
-native-tls = ["reqwest/native-tls", "tokio-tungstenite?/native-tls", "dep:native-tls"]
-rustls = ["reqwest/rustls", "tokio-tungstenite?/rustls-tls-native-roots"]
+native-tls = ["reqwest/native-tls", "tokio-tungstenite?/native-tls", "dep:native-tls", "dep:rustls-pki-types"]
+rustls = ["reqwest/rustls", "tokio-tungstenite?/rustls-tls-native-roots", "dep:rustls", "dep:rustls-native-certs"]
 # Real-time quotes, orders and positions over WebSocket: `traderspost::streaming`.
 streaming = ["dep:tokio-tungstenite", "tokio/sync", "tokio/macros", "tokio/net"]
 # A fake gateway to test code that reads a stream with no network: `traderspost::streaming::testing`.
 testing = ["streaming"]
 
 [dev-dependencies]
-tokio = { version = "^1", features = ["macros", "rt", "sync", "test-util"] }
+# As an application may turn them on: a body that does not unpack is a read that fails.
+reqwest = { version = "^0.13.1", default-features = false, features = ["gzip", "deflate", "brotli"] }
+tokio = { version = "^1.28.1", features = ["macros", "rt", "sync", "test-util"] }
 
 [package.metadata.docs.rs]
 all-features = true

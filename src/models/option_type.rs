@@ -59,7 +59,8 @@ impl<'de> Deserialize<'de> for OptionType {
 
 impl Default for OptionType {
     fn default() -> OptionType {
-        Self::Call
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

@@ -20,6 +20,8 @@ pub struct Response<T> {
     pub headers: HeaderMap,
     /// The `Idempotency-Key` of a write that changes something: what an answer of the wrong shape is reported with.
     pub(crate) key: Option<String>,
+    /// The body of the answer, for the same error to keep; none when it holds a secret.
+    pub(crate) body: Option<bytes::Bytes>,
 }
 
 impl<T> Response<T> {
@@ -27,7 +29,7 @@ impl<T> Response<T> {
         let request_id = headers.get("x-request-id").and_then(|value| value.to_str().ok()).map(str::to_owned);
         let replayed = headers.get("idempotent-replayed").and_then(|value| value.to_str().ok()).is_some_and(|value| value.eq_ignore_ascii_case("true"));
 
-        Response { data, status, request_id, replayed, headers, key: None }
+        Response { data, status, request_id, replayed, headers, key: None, body: None }
     }
 
     /// The data.
@@ -44,14 +46,15 @@ impl<T> Response<T> {
             replayed: self.replayed,
             headers: self.headers,
             key: self.key,
+            body: self.body,
         }
     }
 
     pub(crate) fn try_map<U>(self, change: impl FnOnce(T) -> Result<U, Error>) -> Result<Response<U>, Error> {
         let data = match (change(self.data), &self.key) {
             (Ok(data), _) => data,
-            (Err(error), Some(key)) => return Err(error.of_write(key.clone())),
-            (Err(error), None) => return Err(error),
+            (Err(error), Some(key)) => return Err(error.answered(&self.headers, self.body.as_deref()).of_write(key.clone())),
+            (Err(error), None) => return Err(error.answered(&self.headers, self.body.as_deref())),
         };
 
         Ok(Response {
@@ -61,6 +64,7 @@ impl<T> Response<T> {
             replayed: self.replayed,
             headers: self.headers,
             key: self.key,
+            body: self.body,
         })
     }
 }

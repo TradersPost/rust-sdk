@@ -13,7 +13,7 @@ use crate::models;
 use serde::{Deserialize, Serialize};
 
 /// StreamingEndpoint : One of the streaming API's endpoints, as a session opens it: where it is and the ticket to open it with. The ticket is valid for 60 seconds and once, and carries only this endpoint's permission, so it is accepted nowhere else. Send it as `Authorization: Bearer <ticket>` on the WebSocket upgrade, or, from a browser, as the subprotocol `ticket.<ticket>` next to `subprotocol`. Never put it in the URL.
-#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StreamingEndpoint {
     /// The WebSocket address of the endpoint. Use it exactly as given.
     #[serde(rename = "url")]

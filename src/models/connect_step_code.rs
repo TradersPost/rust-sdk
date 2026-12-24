@@ -71,7 +71,8 @@ impl<'de> Deserialize<'de> for ConnectStepCode {
 
 impl Default for ConnectStepCode {
     fn default() -> ConnectStepCode {
-        Self::ChooseBroker
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

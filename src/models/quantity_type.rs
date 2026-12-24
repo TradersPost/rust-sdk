@@ -71,7 +71,8 @@ impl<'de> Deserialize<'de> for QuantityType {
 
 impl Default for QuantityType {
     fn default() -> QuantityType {
-        Self::FixedQuantity
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

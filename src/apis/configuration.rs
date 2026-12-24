@@ -66,7 +66,7 @@ impl Default for Configuration {
     fn default() -> Self {
         Configuration {
             base_path: "https://api.traderspost.io".to_owned(),
-            user_agent: Some("traderspost-rust/0.4.0".to_owned()),
+            user_agent: Some("traderspost-rust/0.5.0".to_owned()),
             client: reqwest_middleware::ClientBuilder::new(reqwest::Client::new()).build(),
             basic_auth: None,
             oauth_access_token: None,

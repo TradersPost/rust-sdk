@@ -179,7 +179,8 @@ impl<'de> Deserialize<'de> for QuoteCurrency {
 
 impl Default for QuoteCurrency {
     fn default() -> QuoteCurrency {
-        Self::Dai
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

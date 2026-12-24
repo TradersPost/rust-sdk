@@ -59,7 +59,8 @@ impl<'de> Deserialize<'de> for LockScope {
 
 impl Default for LockScope {
     fn default() -> LockScope {
-        Self::Connection
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

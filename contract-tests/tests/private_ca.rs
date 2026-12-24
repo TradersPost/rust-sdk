@@ -172,3 +172,60 @@ async fn the_oauth_helpers_trust_a_private_ca_with_the_option_of_the_client() {
     let both = traderspost::oauth::OAuth::new(config().ca_certificate_pem(&authority.pem).http_client(reqwest::Client::new()));
     assert_eq!(both.unwrap_err().kind(), Some(traderspost::ErrorKind::Config));
 }
+
+/// A certificate of an authority that signed nothing here.
+fn another_authority() -> String {
+    let mut other = CertificateParams::new(Vec::new()).unwrap();
+    other.distinguished_name.push(DnType::CommonName, "Another CA");
+    other.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+
+    other.self_signed(&KeyPair::generate().unwrap()).unwrap().pem()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_bundle_of_authorities_is_trusted_by_the_rest_client_and_by_the_stream() {
+    let authority = authority();
+    let (needed, other) = (authority.pem.clone(), another_authority());
+    let base_url = https_server(&authority).await;
+    let gateway = wss_server(&authority).await;
+    let bundles = [
+        ("needed second", format!("{other}{needed}")),
+        ("needed first", format!("{needed}{other}")),
+        ("comments and blank lines", format!("# Ours\n\n{other}\n\nsubject=ours\n{needed}\nthe end\n")),
+        ("Windows line ends", format!("{other}{needed}").replace("\r\n", "\n").replace('\n', "\r\n")),
+        // A combined file, as servers are given: the key is no authority and is passed over.
+        ("a key beside them", format!("{}{other}{needed}", KeyPair::generate().unwrap().serialize_pem())),
+    ];
+
+    for (name, bundle) in bundles {
+        let client = Client::builder().token("any").base_url(&base_url).ca_certificate_pem(&bundle).build().unwrap();
+        assert_eq!(client.account().get().await.unwrap().name, "Private CA", "{name}");
+
+        let mut stream = client.stream(Endpoint::Market).subscribe(Subscription::quotes(["AAPL"])).session_source(Sessions(gateway.clone())).connect().unwrap();
+        let event = tokio::time::timeout(Duration::from_secs(10), stream.next()).await.unwrap().unwrap().unwrap();
+        assert!(matches!(event, Event::Message(Message::Hello(_))), "{name}: {event:?}");
+        stream.close().await;
+    }
+}
+
+#[test]
+fn a_ca_certificate_that_cannot_be_read_whole_is_refused_by_the_name_of_its_option() {
+    let good = authority().pem;
+    let not_base64 = "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n";
+    let no_certificate_inside = "-----BEGIN CERTIFICATE-----\naGVsbG8gd29ybGQ=\n-----END CERTIFICATE-----\n";
+    let no_end = "-----BEGIN CERTIFICATE-----\nMIIB\n";
+    let mut bad = vec![String::new(), "not a certificate".to_owned()];
+
+    for unreadable in [not_base64, no_certificate_inside, no_end] {
+        bad.extend([format!("{unreadable}{good}"), format!("{good}{unreadable}")]);
+    }
+
+    for pem in bad {
+        let rest = Client::builder().token("any").ca_certificate_pem(&pem).build().unwrap_err();
+        let oauth = traderspost::oauth::OAuth::new(traderspost::oauth::OAuthConfig::new("app").ca_certificate_pem(&pem)).unwrap_err();
+
+        for error in [rest.to_string(), oauth.to_string()] {
+            assert!(error.contains("ca_certificate_pem"), "{pem:?}: {error}");
+        }
+    }
+}

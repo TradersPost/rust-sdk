@@ -62,7 +62,8 @@ impl<'de> Deserialize<'de> for NotificationChoice {
 
 impl Default for NotificationChoice {
     fn default() -> NotificationChoice {
-        Self::None
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

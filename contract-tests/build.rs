@@ -17,6 +17,11 @@ fn main() {
             if inside {
                 if rust {
                     number += 1;
+                    if code.contains("fn client_for") {
+                        // Also alone, for the test that runs it (`tests/token_example.rs`).
+                        fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("readme_client_for.rs"), &code).unwrap();
+                    }
+
                     if code.contains("fn main") || code.contains("trait Trading") || code.contains("#[tokio::test") {
                         // A whole program (or a test, or a module with its own tests): compiled as it is, in a module of its own.
                         writeln!(out, "#[allow(dead_code, unused_imports, unused_variables)]\nmod readme_program_{number} {{\n{code}\n}}").unwrap();

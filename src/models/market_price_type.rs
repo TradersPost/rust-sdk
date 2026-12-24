@@ -68,7 +68,8 @@ impl<'de> Deserialize<'de> for MarketPriceType {
 
 impl Default for MarketPriceType {
     fn default() -> MarketPriceType {
-        Self::AskBid
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

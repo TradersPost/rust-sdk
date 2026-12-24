@@ -62,7 +62,8 @@ impl<'de> Deserialize<'de> for ConnectionCreationStatus {
 
 impl Default for ConnectionCreationStatus {
     fn default() -> ConnectionCreationStatus {
-        Self::Created
+        // No value of the API: a model made with `..Default::default()` never picks one (a side, an action) for you, and the API refuses it.
+        Self::Unrecognized(String::new())
     }
 }
 

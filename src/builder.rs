@@ -64,9 +64,10 @@ impl CaCertificate {
 
 /// `http` with this certificate authority (PEM) as one more root.
 pub(crate) fn trusting(http: reqwest::ClientBuilder, pem: &[u8]) -> Result<reqwest::ClientBuilder, Error> {
-    let certificate = reqwest::Certificate::from_pem(pem).map_err(|_| Error::Config("the CA certificate is not a valid PEM certificate".to_owned()))?;
+    // Read as a bundle: the `rustls` backend takes text with no certificate in it for one certificate, and adds nothing.
+    let certificates = reqwest::Certificate::from_pem_bundle(pem).ok().filter(|certificates| !certificates.is_empty()).ok_or_else(|| Error::Config("the CA certificate (ca_certificate_pem or ca_certificate_file) is not a valid PEM certificate".to_owned()))?;
 
-    Ok(http.add_root_certificate(certificate))
+    Ok(certificates.into_iter().fold(http, reqwest::ClientBuilder::add_root_certificate))
 }
 
 /// The error of a token provider.
@@ -92,9 +93,8 @@ impl TokenProvider {
             return Err(none("the token provider answered an empty token"));
         }
 
-        // A header value may hold a tab, which no token does: every control character is refused.
-        if token.trim().chars().any(char::is_control) {
-            return Err(none("the token provider answered a token with a control character"));
+        if !sendable(token.trim()) {
+            return Err(none("the token provider answered a token that is not printable ASCII"));
         }
 
         let mut value = reqwest::header::HeaderValue::from_str(&format!("Bearer {}", token.trim())).map_err(|_| none("the token provider answered a token that is not a valid header value"))?;
@@ -102,6 +102,12 @@ impl TokenProvider {
 
         Ok(value)
     }
+}
+
+/// What goes in a header as it is: printable ASCII. Anything else is refused by the HTTP library only once a call is made, or
+/// reaches the server as other bytes.
+fn sendable(value: &str) -> bool {
+    value.bytes().all(|byte| matches!(byte, 0x20..=0x7e))
 }
 
 impl ClientBuilder {
@@ -156,7 +162,8 @@ impl ClientBuilder {
     /// the provider's work, such as refreshing an OAuth [`TokenSet`](crate::oauth::TokenSet).
     ///
     /// A provider that fails, or answers an empty token, fails that call with [`Error::TokenProvider`] before anything is sent, so
-    /// a write is not [`outcome_unknown`](Error::outcome_unknown). A stream that is reconnecting or renewing its session tries
+    /// a write is not [`outcome_unknown`](Error::outcome_unknown). The wait for it counts against the timeout of the call: past it
+    /// the future is dropped and the call fails with a retryable timeout, nothing sent. A stream that is reconnecting or renewing its session tries
     /// again after its back-off.
     ///
     /// ```no_run
@@ -206,7 +213,10 @@ impl ClientBuilder {
     }
 
     /// Sends the requests with this `reqwest::Client` (its proxy, TLS roots, pool, connector). Its own timeout stays unless
-    /// [`ClientBuilder::timeout`] is set.
+    /// [`ClientBuilder::timeout`] is set. Build it with `redirect(reqwest::redirect::Policy::none())`, as the client the SDK
+    /// builds is: otherwise it may send an order and its idempotency key on to the address a redirect names. It must not retry: an
+    /// error names one attempt, and an earlier one may have delivered the order. So a write that gets no answer through your own client
+    /// is [`outcome_unknown`](Error::outcome_unknown) and not retryable, also when the connection never opened.
     pub fn http_client(mut self, http_client: reqwest::Client) -> Self {
         self.http_client = Some(http_client);
         self
@@ -223,7 +233,7 @@ impl ClientBuilder {
     /// # Errors
     ///
     /// [`Error::Config`] when there is no token (none given and `TRADERSPOST_TOKEN` is not set, or it is empty), the base URL is
-    /// not an http or https URL, the gateway URL is not a `ws`, `wss`, `http` or `https` URL, or the HTTP client cannot be built.
+    /// not an http or https URL or holds user information, the gateway URL is not a `ws`, `wss`, `http` or `https` URL, or the HTTP client cannot be built.
     pub fn build(self) -> Result<Client, Error> {
         let token = match (self.token, &self.token_provider) {
             (Some(_), Some(_)) => return Err(Error::Config("give either token or token_provider, not both".to_owned())),
@@ -235,17 +245,36 @@ impl ClientBuilder {
                     return Err(Error::Config("no API token: pass one to the builder or set TRADERSPOST_TOKEN".to_owned()));
                 }
 
+                if !sendable(token.trim()) {
+                    return Err(Error::Config("the API token holds a character that is not printable ASCII (a line break, a curly quote), so it cannot be sent".to_owned()));
+                }
+
                 // As a token of a provider is: one read from a file ends in a line break, which no header takes.
                 Some(token.trim().to_owned())
             }
         };
 
+        if self.user_agent_suffix.as_deref().is_some_and(|suffix| !sendable(suffix.trim())) {
+            return Err(Error::Config("the user agent suffix holds a character that is not printable ASCII, so it cannot be sent".to_owned()));
+        }
+
         let base_url = self.base_url.unwrap_or_else(|| DEFAULT_BASE_URL.to_owned());
         let base_url = base_url.trim().trim_end_matches('/').to_owned();
 
-        match url::Url::parse(&base_url) {
+        let parsed = url::Url::parse(&base_url);
+        let prefix = parsed.as_ref().map_or_else(|_| String::new(), |parsed| parsed.path().trim_end_matches('/').to_owned());
+
+        // Paths are added to it: a query or a fragment would swallow them.
+        if base_url.contains(['?', '#']) {
+            return Err(Error::Config("the base URL must not have a query or a fragment".to_owned()));
+        }
+
+        match parsed {
+            // It would be printed with the client (`Debug`), and the token is what authenticates.
+            Ok(parsed) if !parsed.username().is_empty() || parsed.password().is_some() => return Err(Error::Config("the base URL must not hold user information (user:password@)".to_owned())),
             Ok(parsed) if matches!(parsed.scheme(), "http" | "https") && parsed.has_host() => {}
-            _ => return Err(Error::Config(format!("the base URL \"{base_url}\" is not an http or https URL"))),
+            // The URL is not repeated: it may hold a password.
+            _ => return Err(Error::Config("the base URL is not an http or https URL".to_owned())),
         }
 
         let gateway_url = self
@@ -259,11 +288,13 @@ impl ClientBuilder {
             return Err(Error::Config("a CA certificate is for the HTTP client the SDK builds: add it to your own http_client instead".to_owned()));
         }
 
+        let foreign = self.http_client.is_some();
         let (http_client, timeout) = match self.http_client {
             Some(http_client) => (http_client, self.timeout),
             None => (
                 {
-                    let mut http = reqwest::Client::builder();
+                    // No redirect is followed: an order, its key or the token are never sent on to another address.
+                    let mut http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).connector_layer(crate::transport::ConnectDeadline);
 
                     if let Some(pem) = &ca_certificate {
                         http = trusting(http, pem)?;
@@ -275,7 +306,7 @@ impl ClientBuilder {
             ),
         };
 
-        let transport = Transport { timeout, token_provider: self.token_provider };
+        let transport = Transport { timeout, token_provider: self.token_provider, prefix, foreign };
         let mut configuration = Configuration::new();
         configuration.client = reqwest_middleware::ClientBuilder::new(http_client).with(transport).build();
         configuration.base_path = base_url;
@@ -293,7 +324,8 @@ impl ClientBuilder {
 /// credentials). Its path is the prefix of the stream path.
 fn gateway_base(gateway_url: &str) -> Result<String, Error> {
     let gateway_url = gateway_url.trim();
-    let invalid = || Error::Config(format!("the gateway URL \"{gateway_url}\" is not a ws, wss, http or https address (a path is allowed, a query, a fragment and credentials are not)"));
+    // The URL is not repeated: it may hold a password.
+    let invalid = || Error::Config("the gateway URL is not a ws, wss, http or https address (a path is allowed, a query, a fragment and credentials are not)".to_owned());
     let parsed = url::Url::parse(gateway_url).map_err(|_| invalid())?;
 
     if !matches!(parsed.scheme(), "ws" | "wss" | "http" | "https") || !parsed.has_host() || parsed.query().is_some() || parsed.fragment().is_some() || !parsed.username().is_empty() || parsed.password().is_some() {
@@ -325,6 +357,42 @@ mod tests {
 
     /// The tests that set variables of the process run one at a time.
     static ENVIRONMENT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn a_refused_url_is_not_repeated_for_it_may_hold_a_password() {
+        for bad in ["ftp://user:s3cret@host", "user:s3cret@host", "https://user:s3cret@"] {
+            for (name, built) in [("base", Client::builder().token("t").base_url(bad).build()), ("gateway", Client::builder().token("t").gateway_url(bad).build())] {
+                let error = built.err().unwrap_or_else(|| panic!("{name} {bad:?} was accepted"));
+
+                assert!(matches!(&error, Error::Config(message) if !message.contains("s3cret")), "{name} {bad:?}: {error:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_base_url_with_a_query_or_a_fragment_is_refused_for_it_would_swallow_the_paths() {
+        for bad in ["https://host?x=1", "https://host/tp?", "https://host#frag", "https://host/tp/#"] {
+            let error = Client::builder().token("t").base_url(bad).build().err().unwrap_or_else(|| panic!("{bad} was accepted"));
+
+            assert!(matches!(&error, Error::Config(_)), "{error:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_token_or_user_agent_that_is_not_printable_ascii_is_refused_without_repeating_it() {
+        for bad in ["s3cret\u{2019}", "s3cret\u{e9}", "s3cret\r\nx: y", "s3cret\tx"] {
+            for (name, built) in [("token", Client::builder().token(bad).build()), ("suffix", Client::builder().token("t").user_agent_suffix(bad).build())] {
+                let error = built.err().unwrap_or_else(|| panic!("{name} {bad:?} was accepted"));
+
+                assert!(matches!(&error, Error::Config(message) if !message.contains("s3cret")), "{name} {bad:?}: {error:?}");
+            }
+
+            let client = Client::builder().base_url("http://127.0.0.1:1").token_provider(move || async move { Ok::<_, std::io::Error>(bad.to_owned()) }).build().unwrap();
+            let error = client.strategies().enable("strat-1").send().await.unwrap_err();
+
+            assert!(matches!(&error, Error::TokenProvider { message, .. } if !message.contains("s3cret")), "provider {bad:?}: {error:?}");
+        }
+    }
 
     #[test]
     fn from_env_reads_the_three_variables_and_nothing_else_and_what_you_set_after_wins() {
@@ -430,5 +498,25 @@ mod tests {
         assert_eq!(moved(Some("https://proxy.example/prefix"), session), "wss://proxy.example/prefix/stream/market");
         assert_eq!(moved(Some("https://proxy.example/prefix/"), session), "wss://proxy.example/prefix/stream/market", "a trailing slash makes no double slash");
         assert_eq!(moved(Some("ws://127.0.0.1:9000/a/b"), "wss://api.traderspost.io/stream/trading"), "ws://127.0.0.1:9000/a/b/stream/trading");
+    }
+
+    #[test]
+    fn a_base_url_with_user_information_is_refused_so_that_no_print_shows_a_password() {
+        for bad in ["https://user:s3cret@host", "https://user@host"] {
+            let error = Client::builder().token("t").base_url(bad).build().err().unwrap_or_else(|| panic!("{bad} was accepted"));
+
+            assert!(matches!(&error, Error::Config(message) if !message.contains("s3cret")), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn an_order_or_a_signal_with_no_side_or_action_is_not_a_market_buy() {
+        let order = crate::models::CreateOrderInput { symbol: "AAPL".to_owned(), quantity: Some("100".to_owned()), ..Default::default() };
+        let body = serde_json::to_value(order).unwrap();
+
+        assert_eq!((&body["side"], &body["order_type"]), (&serde_json::json!(""), &serde_json::json!("")), "{body}");
+
+        let signal = serde_json::to_value(crate::models::SignalPayload::default()).unwrap();
+        assert_ne!(signal["action"], "buy", "{signal}");
     }
 }
